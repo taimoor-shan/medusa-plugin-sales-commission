@@ -8,6 +8,7 @@ import { listSalesRepsQueryConfig } from "./admin/sales-reps/query-config"
 import {
   AdminCreateSalesRep,
   AdminGetSalesRepsParams,
+  AdminSetRepReferral,
   AdminUpdateSalesRep,
   AdminUploadSalesRepContract,
 } from "./admin/sales-reps/validators"
@@ -40,6 +41,11 @@ export default defineMiddlewares({
       // base64 of a 10 MB contract is ~13.4 MB
       bodyParser: { sizeLimit: "15mb" },
       middlewares: [validateAndTransformBody(AdminUploadSalesRepContract)],
+    },
+    {
+      matcher: "/admin/sales-reps/:id/referral",
+      method: "POST",
+      middlewares: [validateAndTransformBody(AdminSetRepReferral)],
     },
     {
       matcher: "/admin/customers/:id/sales-rep-assignment",

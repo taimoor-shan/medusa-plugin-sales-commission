@@ -1,0 +1,27 @@
+import {
+  createWorkflow,
+  transform,
+  WorkflowResponse,
+} from "@medusajs/framework/workflows-sdk"
+import { endOpenRepReferralStep } from "./steps/end-open-rep-referral"
+
+export type EndRepReferralWorkflowInput = {
+  referred_sales_rep_id: string
+  actor_id?: string | null
+}
+
+export const endRepReferralWorkflow = createWorkflow(
+  "end-rep-referral",
+  function (input: EndRepReferralWorkflowInput) {
+    const referral = endOpenRepReferralStep(
+      transform({ input }, ({ input }) => ({
+        referred_sales_rep_id: input.referred_sales_rep_id,
+        ended_at: new Date(),
+        ended_by: input.actor_id ?? null,
+        required: true,
+      }))
+    )
+
+    return new WorkflowResponse(referral)
+  }
+)

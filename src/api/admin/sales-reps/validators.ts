@@ -40,3 +40,9 @@ export const AdminUploadSalesRepContract = z.object({
 export type AdminUploadSalesRepContractType = z.infer<
   typeof AdminUploadSalesRepContract
 >
+
+export const AdminSetRepReferral = z.object({
+  referrer_sales_rep_id: z.string().min(1),
+  level2_rate: z.number().min(0).max(100),
+})
+export type AdminSetRepReferralType = z.infer<typeof AdminSetRepReferral>
