@@ -32,6 +32,8 @@
     ".medusa/admin",
     "src/admin",
     ".cache",
-    "eslint.config.*"
+    "eslint.config.*",
+    "**/__tests__/**",
+    "integration-tests"
   ]
 }
