@@ -1,0 +1,28 @@
+import { model } from "@medusajs/framework/utils"
+import ClientAssignment from "./client-assignment"
+import CommissionAdjustment from "./commission-adjustment"
+import CommissionEntry from "./commission-entry"
+import CommissionPayout from "./commission-payout"
+import SalesRepContract from "./sales-rep-contract"
+
+const SalesRep = model
+  .define("sales_rep", {
+    id: model.id({ prefix: "srep" }).primaryKey(),
+    name: model.text().searchable(),
+    email: model.text().searchable(),
+    phone: model.text().nullable(),
+    is_active: model.boolean().default(true),
+    notes: model.text().nullable(),
+    assignments: model.hasMany(() => ClientAssignment, { mappedBy: "sales_rep" }),
+    contracts: model.hasMany(() => SalesRepContract, { mappedBy: "sales_rep" }),
+    commission_entries: model.hasMany(() => CommissionEntry, {
+      mappedBy: "sales_rep",
+    }),
+    adjustments: model.hasMany(() => CommissionAdjustment, {
+      mappedBy: "sales_rep",
+    }),
+    payouts: model.hasMany(() => CommissionPayout, { mappedBy: "sales_rep" }),
+  })
+  .indexes([{ on: ["email"], unique: true, where: "deleted_at IS NULL" }])
+
+export default SalesRep
