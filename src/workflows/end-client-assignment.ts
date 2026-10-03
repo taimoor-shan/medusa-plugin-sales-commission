@@ -1,0 +1,27 @@
+import {
+  createWorkflow,
+  transform,
+  WorkflowResponse,
+} from "@medusajs/framework/workflows-sdk"
+import { endOpenClientAssignmentStep } from "./steps/end-open-client-assignment"
+
+export type EndClientAssignmentWorkflowInput = {
+  customer_id: string
+  actor_id?: string | null
+}
+
+export const endClientAssignmentWorkflow = createWorkflow(
+  "end-client-assignment",
+  function (input: EndClientAssignmentWorkflowInput) {
+    const assignment = endOpenClientAssignmentStep(
+      transform({ input }, ({ input }) => ({
+        customer_id: input.customer_id,
+        ended_at: new Date(),
+        ended_by: input.actor_id ?? null,
+        required: true,
+      }))
+    )
+
+    return new WorkflowResponse(assignment)
+  }
+)

@@ -3,6 +3,7 @@ import {
   validateAndTransformBody,
   validateAndTransformQuery,
 } from "@medusajs/framework/http"
+import { AdminAssignClient } from "./admin/customers/validators"
 import { listSalesRepsQueryConfig } from "./admin/sales-reps/query-config"
 import {
   AdminCreateSalesRep,
@@ -39,6 +40,11 @@ export default defineMiddlewares({
       // base64 of a 10 MB contract is ~13.4 MB
       bodyParser: { sizeLimit: "15mb" },
       middlewares: [validateAndTransformBody(AdminUploadSalesRepContract)],
+    },
+    {
+      matcher: "/admin/customers/:id/sales-rep-assignment",
+      method: "POST",
+      middlewares: [validateAndTransformBody(AdminAssignClient)],
     },
   ],
 })
