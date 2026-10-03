@@ -1,4 +1,4 @@
-import { isPeriod, toPeriod } from "../period"
+import { isPeriod, toLocalDate, toPeriod } from "../period"
 
 const TZ = "Europe/Budapest"
 
@@ -31,5 +31,15 @@ describe("isPeriod", () => {
     ["2026-10-01", false],
   ])("%s → %p", (value, expected) => {
     expect(isPeriod(value)).toBe(expected)
+  })
+})
+
+describe("toLocalDate", () => {
+  it.each([
+    ["2026-10-31T22:30:00Z", "2026-10-31"],
+    ["2026-10-31T23:30:00Z", "2026-11-01"],
+    ["2026-07-14T22:30:00Z", "2026-07-15"],
+  ])("puts %s on %s", (instant, day) => {
+    expect(toLocalDate(new Date(instant), TZ)).toBe(day)
   })
 })

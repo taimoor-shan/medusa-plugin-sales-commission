@@ -4,6 +4,11 @@ import {
   validateAndTransformQuery,
 } from "@medusajs/framework/http"
 import { AdminAssignClient } from "./admin/customers/validators"
+import {
+  AdminCommissionPeriodParams,
+  AdminCreateCommissionAdjustment,
+  AdminCreateCommissionPayout,
+} from "./admin/sales-commission/validators"
 import { listSalesRepsQueryConfig } from "./admin/sales-reps/query-config"
 import {
   AdminCreateSalesRep,
@@ -46,6 +51,26 @@ export default defineMiddlewares({
       matcher: "/admin/sales-reps/:id/referral",
       method: "POST",
       middlewares: [validateAndTransformBody(AdminSetRepReferral)],
+    },
+    {
+      matcher: "/admin/sales-reps/:id/adjustments",
+      method: "POST",
+      middlewares: [validateAndTransformBody(AdminCreateCommissionAdjustment)],
+    },
+    {
+      matcher: "/admin/sales-reps/:id/payouts",
+      method: "POST",
+      middlewares: [validateAndTransformBody(AdminCreateCommissionPayout)],
+    },
+    {
+      matcher: "/admin/sales-reps/:id/statement",
+      method: "GET",
+      middlewares: [validateAndTransformQuery(AdminCommissionPeriodParams, {})],
+    },
+    {
+      matcher: "/admin/sales-commission/report",
+      method: "GET",
+      middlewares: [validateAndTransformQuery(AdminCommissionPeriodParams, {})],
     },
     {
       matcher: "/admin/customers/:id/sales-rep-assignment",
