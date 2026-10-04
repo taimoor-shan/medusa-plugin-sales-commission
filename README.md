@@ -66,7 +66,7 @@ plugins: [
     resolve: "medusa-plugin-sales-commission",
     options: {
       timezone: "Europe/Budapest",          // default; decides which month a payment counts in
-      portal_url: process.env.SALES_PORTAL_URL, // sales portal base URL (Phase 2 invite links)
+      portal_url: process.env.SALES_PORTAL_URL, // where reps sign in, e.g. https://shop.example/sales-portal
     },
   },
 ],
@@ -116,6 +116,8 @@ Reps sign in with Medusa's own auth as the `sales_rep` actor type. The plugin ad
 - An email that already has a customer account or an earlier registration is **refused**: Medusa's public register routes accept unverified emails, so that login could have been set up by someone else. A login that belongs to an admin user is reused, and a rep keeps their own login after access is ended and granted again.
 - **Ending access** unlinks the login. Every portal request checks that link, so a token that is still valid stops working at once. A deactivated rep is turned away too.
 - The password-reset email is sent by the backend's existing `auth.password_reset` subscriber, which links reps to `/sales-portal/reset-password`.
+
+**Where reps sign in.** The plugin ships no screens for reps. The Infinytree storefront serves them at `/<country>/sales-portal` (sign-in form and overview on the same page, plus `forgot-password`, `reset-password` and client and payout pages), calling the API below from its server. `portal_url` is that address *without* a country code, which the storefront's proxy adds. The Portal access drawer and the reset email are built from it: `<portal_url>/forgot-password?email=…`, `<portal_url>/reset-password?token=…`, and `<portal_url>/login` (which the storefront sends on to the portal's own page).
 
 **API.** All routes are read-only and need `Authorization: Bearer <token>` from a rep who currently has access. They are meant to be called from the storefront's server, so no CORS headers are added.
 
