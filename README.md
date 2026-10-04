@@ -1,64 +1,120 @@
-<p align="center">
-  <a href="https://www.medusajs.com">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://user-images.githubusercontent.com/59018053/229103275-b5e482bb-4601-46e6-8142-244f531cebdb.svg">
-    <source media="(prefers-color-scheme: light)" srcset="https://user-images.githubusercontent.com/59018053/229103726-e5b529a3-9b3f-4970-8a1f-c6af37f087bf.svg">
-    <img alt="Medusa logo" src="https://user-images.githubusercontent.com/59018053/229103726-e5b529a3-9b3f-4970-8a1f-c6af37f087bf.svg">
-    </picture>
-  </a>
-</p>
-<h1 align="center">
-  Medusa Plugin Starter
-</h1>
+# medusa-plugin-sales-commission
 
-<h4 align="center">
-  <a href="https://docs.medusajs.com">Documentation</a> |
-  <a href="https://www.medusajs.com">Website</a>
-</h4>
+Sales commission for the Infinytree shop (Medusa v2, pinned to **2.18.0**).
 
-<p align="center">
-  Building blocks for digital commerce
-</p>
-<p align="center">
-  <a href="https://github.com/medusajs/medusa/blob/master/CONTRIBUTING.md">
-    <img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=flat" alt="PRs welcome!" />
-  </a>
-    <a href="https://www.producthunt.com/posts/medusa"><img src="https://img.shields.io/badge/Product%20Hunt-%231%20Product%20of%20the%20Day-%23DA552E" alt="Product Hunt"></a>
-  <a href="https://discord.gg/xpCwq3Kfn8">
-    <img src="https://img.shields.io/badge/chat-on%20discord-7289DA.svg" alt="Discord Chat" />
-  </a>
-  <a href="https://twitter.com/intent/follow?screen_name=medusajs">
-    <img src="https://img.shields.io/twitter/follow/medusajs.svg?label=Follow%20@medusajs" alt="Follow @medusajs" />
-  </a>
-</p>
+Every B2B client is permanently assigned to a salesperson at a per-client rate. Each paid order earns that salesperson a commission. A salesperson who brought in another salesperson also earns a Level 2 share on top. Admins manage assignments, adjustments and payouts and export a monthly report.
 
-## Compatibility
+Spec: the approved *Infinytree Sales Commission System — Proposal*.
 
-This starter is compatible with versions >= 2.4.0 of `@medusajs/medusa`. 
+## Rules
 
-## Getting Started
+| Topic | Rule |
+|---|---|
+| Base | Net product value: `item_total − item_tax_total`. No VAT, no shipping, after discounts. Orders with a base of zero or less earn nothing |
+| When | Once **all** of the order's payments are captured. Counts in the month of the (latest) capture, in the plugin's `timezone` |
+| Who and rate | The assignment in effect when the order was **placed** (`starts_at ≤ order.created_at < ends_at`). The rate is copied onto the entry and never recalculated |
+| Assignments | Changing the rep or rate ends the open assignment and starts a new one at the same instant. One open assignment per customer. History is kept |
+| Level 2 | The referrer of the credited rep earns `net value × level2 rate` on top, with a rate per rep-to-rep relationship. One level only; self-referral and loops are rejected |
+| Currency | The order's currency (EUR or HUF). Rounded per entry (HUF to whole forint). Totals are per currency, never converted |
+| Voids | Order canceled, or fully refunded without being canceled. Partial refunds and returns are corrected with an adjustment. A void in the month the commission was earned removes it; a later void shows as a **negative reversal in the month of the void**, so past months never change |
+| Adjustments | Signed, non-zero, reason required, record who made them. Append-only: add a reversing one to undo |
+| Payouts | Recorded manually: month, date, amount, currency, reference or note. A month is `paid`, `partial` or `unpaid`. A payout recorded by mistake can be removed (soft delete) |
+| Contracts | PDF, JPEG or PNG up to 10 MB, stored in the database and returned only by an admin-only download route (`file-local` serves "private" uploads from a public folder, so the file module is not used) |
 
-Visit the [Quickstart Guide](https://docs.medusajs.com/learn/installation) to set up a server.
+## How a payment reaches the plugin
 
-Visit the [Plugins documentation](https://docs.medusajs.com/learn/fundamentals/plugins) to learn more about plugins and how to create them.
+```
+Billingo: payment received
+  → Make.com scenario
+  → POST /admin/payments/{payment_id}/capture        (secret API key)
+  → Medusa emits payment.captured
+  → recordOrderCommission workflow → CommissionEntry (direct, + Level 2)
 
-Visit the [Docs](https://docs.medusajs.com/learn/installation#get-started) to learn more about our system requirements.
+order.canceled | payment.refunded (full) → voidOrderCommission workflow
+daily at 02:15 → reconcile-commissions job re-runs both for the last 7 days
+```
 
-## What is Medusa
+Everything is idempotent: an order is recorded once (unique per order and entry type, plus a per-order lock), so the event, the job and a manual re-run can't double-count. The job covers events lost to a restart and payments captured without an event (such as Stripe auto-capture, if enabled later).
 
-Medusa is a set of commerce modules and tools that allow you to build rich, reliable, and performant commerce applications without reinventing core commerce logic. The modules can be customized and used to build advanced ecommerce stores, marketplaces, or any product that needs foundational commerce primitives. All modules are open-source and freely available on npm.
+### Make.com scenario
 
-Learn more about [Medusa’s architecture](https://docs.medusajs.com/learn/introduction/architecture) and [commerce modules](https://docs.medusajs.com/learn/fundamentals/modules/commerce-modules) in the Docs.
+1. In Medusa admin, Settings → Secret API Keys, create a key named `Make.com Billingo`. Send it as `Authorization: Basic {token}` (a Bearer header returns 401).
+2. When Billingo reports the payment, look up the order: `GET /admin/orders/{order_id}?fields=id,payment_collections.payments.id,payment_collections.payments.captured_at`.
+3. For each payment where `captured_at` is null: `POST /admin/payments/{payment_id}/capture`.
+4. To cancel unpaid orders after the 5-day window: `POST /admin/orders/{order_id}/cancel`. This fires `order.canceled` to Make.com and to the plugin.
 
-## Community & Contributions
+## Install
 
-The community and core team are available in [GitHub Discussions](https://github.com/medusajs/medusa/discussions), where you can ask for support, discuss roadmap, and share ideas.
+The plugin ships through yalc during development.
 
-Join our [Discord server](https://discord.com/invite/medusajs) to meet other community members.
+```bash
+# in this folder
+npx medusa plugin:publish          # build and publish to the local yalc store
 
-## Other channels
+# in the backend (yalc must be a devDependency: yarn add -D yalc)
+npx medusa plugin:add medusa-plugin-sales-commission
+yarn install
+npx medusa db:migrate
+```
 
-- [GitHub Issues](https://github.com/medusajs/medusa/issues)
-- [Twitter](https://twitter.com/medusajs)
-- [LinkedIn](https://www.linkedin.com/company/medusajs)
-- [Medusa Blog](https://medusajs.com/blog/)
+Register it in `medusa-config.ts`:
+
+```ts
+plugins: [
+  {
+    resolve: "medusa-plugin-sales-commission",
+    options: {
+      timezone: "Europe/Budapest",          // default; decides which month a payment counts in
+      portal_url: process.env.SALES_PORTAL_URL, // sales portal base URL (Phase 2 invite links)
+    },
+  },
+],
+```
+
+While developing, run `npx medusa plugin:develop` here: it rebuilds on change and pushes into the backend. After a rebuild the backend's dev server can keep serving a stale admin bundle; stop it, delete `node_modules/.vite` in the backend, and start it again.
+
+**Production:** the backend's `package.json` references `file:.yalc/medusa-plugin-sales-commission`, which doesn't exist inside `.medusa/server` where `postBuild.js` runs `yarn install`. Either commit `.yalc/` and `yalc.lock` and copy `.yalc` into `.medusa/server` in `postBuild.js`, or publish this package to a private registry and depend on its version.
+
+## Admin API
+
+All routes are under `/admin` and need an admin session or API key.
+
+| Route | Purpose |
+|---|---|
+| `GET, POST /admin/sales-reps` | List (search `q`, filter `is_active`) and create |
+| `GET, POST /admin/sales-reps/:id` | Rep with their referrer (`referral`) and the reps they referred; update, including `is_active` |
+| `GET, POST /admin/sales-reps/:id/contracts` | List and upload (JSON, base64) |
+| `GET /admin/sales-reps/:id/contracts/:contract_id/download` | Download a contract |
+| `POST, DELETE /admin/sales-reps/:id/referral` | Set or replace the referrer and Level 2 rate; end it |
+| `GET /admin/sales-reps/:id/clients` | The rep's clients, current and past |
+| `GET, POST, DELETE /admin/customers/:id/sales-rep-assignment` | Current assignment and history; assign, move or change the rate; end |
+| `GET, POST /admin/sales-reps/:id/adjustments` | List and add an adjustment |
+| `GET, POST /admin/sales-reps/:id/payouts` | List and record a payout |
+| `DELETE /admin/sales-commission/payouts/:id` | Remove a payout recorded by mistake |
+| `GET /admin/sales-reps/:id/statement?period=YYYY-MM[&format=csv]` | A rep's month |
+| `GET /admin/sales-commission/report?period=YYYY-MM[&format=csv]` | Every rep's month per currency |
+
+`period` defaults to the current month. CSV is RFC 4180 with CRLF line endings and a UTF-8 BOM so Excel shows accents correctly. Numbers use a dot as the decimal separator, so in Hungarian Excel use Data → From Text and pick "." as the decimal separator. Text starting with `= + - @` is prefixed with `'` so a client name can't run as a formula.
+
+The module's data is also reachable through the query graph: `customer.client_assignment` (read-only link, no link table).
+
+## Admin UI
+
+- **Sales Reps** (sidebar): list, create, and a detail page with profile, monthly statement (totals, paid status, adjustments, payouts, CSV), referral, clients and contracts.
+- **Commission report** (under Sales Reps): all reps for a month, with CSV export.
+- **Sales rep widget** on the customer page: assign, change or end, with history.
+
+The admin UI is in English; the backend's admin has no translations configured.
+
+## Development
+
+```bash
+npm run test:unit                                   # pure rules: money, months, commission, voids, report, CSV
+DB_HOST=localhost DB_USERNAME=<pg user> npm run test:integration:modules   # models and DB constraints
+
+npx medusa plugin:db:generate                       # after changing models (needs DB_* in .env)
+```
+
+End-to-end behaviour (API, workflows, subscribers, job) is covered by the backend's `integration-tests/http/sales-commission-*.spec.ts`, which exercise the plugin through the real app and pay orders with `markPaymentCollectionAsPaid`, the same capture path Make.com uses.
+
+Layout: `src/modules/sales-commission` (data models, service, migration), `src/lib` (pure functions), `src/workflows`, `src/subscribers`, `src/jobs`, `src/api/admin`, `src/links`, `src/admin`.
