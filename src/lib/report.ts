@@ -9,6 +9,8 @@ export type EntryRow = {
   order_id: string
   order_display_id: number
   customer_id: string
+  /** For a Level 2 entry: the rep whose client's order earned it */
+  source_sales_rep_id: string | null
   client_name: string
   currency_code: string
   base_amount: BigNumberInput
@@ -52,6 +54,8 @@ export type StatementLine = {
   currency_code: string
   order_id: string | null
   order_display_id: number | null
+  customer_id: string | null
+  source_sales_rep_id: string | null
   client_name: string | null
   base_amount: number | null
   rate: number | null
@@ -91,6 +95,8 @@ const entryLine = (entry: EntryRow, sign: 1 | -1): StatementLine => ({
   currency_code: entry.currency_code,
   order_id: entry.order_id,
   order_display_id: entry.order_display_id,
+  customer_id: entry.customer_id,
+  source_sales_rep_id: entry.source_sales_rep_id,
   client_name: entry.client_name,
   base_amount: sign * num(entry.base_amount),
   rate: num(entry.rate),
@@ -135,6 +141,8 @@ export const statementLines = ({
         currency_code: adjustment.currency_code,
         order_id: adjustment.order_id,
         order_display_id: null,
+        customer_id: null,
+        source_sales_rep_id: null,
         client_name: null,
         base_amount: null,
         rate: null,
@@ -155,6 +163,8 @@ export const statementLines = ({
         currency_code: payout.currency_code,
         order_id: null,
         order_display_id: null,
+        customer_id: null,
+        source_sales_rep_id: null,
         client_name: null,
         base_amount: null,
         rate: null,

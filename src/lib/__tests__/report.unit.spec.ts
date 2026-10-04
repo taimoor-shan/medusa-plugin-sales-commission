@@ -14,6 +14,7 @@ const entry = (overrides: Partial<EntryRow>): EntryRow => ({
   order_id: "order_x",
   order_display_id: 1000,
   customer_id: "cus_1",
+  source_sales_rep_id: null,
   client_name: "Green Office Kft.",
   currency_code: "eur",
   base_amount: 100,
@@ -107,6 +108,27 @@ describe("statementLines", () => {
 
     expect(october.map((l) => [l.kind, l.source_id, l.amount])).toEqual([
       ["direct", "ce_3", 10],
+    ])
+  })
+
+  it("carries the client and, for Level 2, the rep whose client it was", () => {
+    const lines = statementLines({
+      period: "2026-11",
+      entries: [
+        paidInNov,
+        entry({ id: "l2", type: "level2", source_sales_rep_id: "srep_peter", customer_id: "cus_9" }),
+      ],
+      adjustments: [adjustment],
+      payouts: [payout],
+    })
+
+    expect(
+      lines.map((l) => [l.kind, l.customer_id, l.source_sales_rep_id])
+    ).toEqual([
+      ["direct", "cus_1", null],
+      ["level2", "cus_9", "srep_peter"],
+      ["adjustment", null, null],
+      ["payout", null, null],
     ])
   })
 

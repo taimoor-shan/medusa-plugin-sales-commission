@@ -1,4 +1,5 @@
 import {
+  authenticate,
   defineMiddlewares,
   validateAndTransformBody,
   validateAndTransformQuery,
@@ -10,6 +11,8 @@ import {
   AdminCreateCommissionPayout,
 } from "./admin/sales-commission/validators"
 import { listSalesRepsQueryConfig } from "./admin/sales-reps/query-config"
+import { ensureActiveSalesRep } from "./sales-portal/middlewares"
+import { PortalPageParams, PortalPeriodParams } from "./sales-portal/validators"
 import {
   AdminCreateSalesRep,
   AdminGetSalesRepsParams,
@@ -77,5 +80,30 @@ export default defineMiddlewares({
       method: "POST",
       middlewares: [validateAndTransformBody(AdminAssignClient)],
     },
+
+    // Sales portal: everything under /sales-portal needs a signed-in rep who
+    // currently has access. Listed first so a route added later is protected
+    // by default.
+    {
+      matcher: "/sales-portal*",
+      middlewares: [
+        authenticate("sales_rep", ["session", "bearer"]),
+        ensureActiveSalesRep,
+      ],
+    },
+    ...["/sales-portal/summary", "/sales-portal/statement", "/sales-portal/clients"].map(
+      (matcher) => ({
+        matcher,
+        method: "GET" as const,
+        middlewares: [validateAndTransformQuery(PortalPeriodParams, {})],
+      })
+    ),
+    ...["/sales-portal/clients/:customer_id/orders", "/sales-portal/statements"].map(
+      (matcher) => ({
+        matcher,
+        method: "GET" as const,
+        middlewares: [validateAndTransformQuery(PortalPageParams, {})],
+      })
+    ),
   ],
 })

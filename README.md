@@ -107,6 +107,30 @@ The module's data is also reachable through the query graph: `customer.client_as
 
 The admin UI is in English; the backend's admin has no translations configured.
 
+## Sales portal
+
+Reps sign in with Medusa's own auth as the `sales_rep` actor type. The plugin adds no login, register or invite routes of its own.
+
+**Giving access.** Admin → Sales Reps → rep → Sales portal → Give access. This creates the rep's login with the auth module and links it to them. The admin passes on the portal's forgot-password link; the rep enters their email, follows Medusa's reset email, sets a password and signs in with `POST /auth/sales_rep/emailpass`. Reset links last 15 minutes (fixed in Medusa) and are only issued when the rep asks for one.
+
+- An email that already has a customer account or an earlier registration is **refused**: Medusa's public register routes accept unverified emails, so that login could have been set up by someone else. A login that belongs to an admin user is reused, and a rep keeps their own login after access is ended and granted again.
+- **Ending access** unlinks the login. Every portal request checks that link, so a token that is still valid stops working at once. A deactivated rep is turned away too.
+- The password-reset email is sent by the backend's existing `auth.password_reset` subscriber, which links reps to `/sales-portal/reset-password`.
+
+**API.** All routes are read-only and need `Authorization: Bearer <token>` from a rep who currently has access. They are meant to be called from the storefront's server, so no CORS headers are added.
+
+| Route | Returns |
+|---|---|
+| `GET /sales-portal/me` | name, email, phone (no internal notes) |
+| `GET /sales-portal/summary?period=YYYY-MM` | the month's totals per currency |
+| `GET /sales-portal/statement?period=YYYY-MM` | the month's lines and totals |
+| `GET /sales-portal/clients?period=YYYY-MM` | the rep's clients by company name, rate, since when, and the month's turnover and commission per currency |
+| `GET /sales-portal/clients/:customer_id/orders` | a client's paid orders: number, date, net value, currency, rate, commission, status (paged) |
+| `GET /sales-portal/statements` | every month with activity, newest first, with totals (paged) |
+| `GET /sales-portal/payouts` | date, month, amount, currency, reference |
+
+What a rep never gets: addresses, emails, order contents, internal ids or admin notes. Responses are built field by field from named values, never by passing a database row through. A direct commission shows the order number and client; Level 2 is summed per referred rep and shows neither their clients nor their orders. A client that isn't (or wasn't) the rep's own returns the same 404 as one that doesn't exist. Adjustment reasons and payout references are shown to the rep.
+
 ## Development
 
 ```bash

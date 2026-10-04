@@ -26,7 +26,7 @@ const COPY: Record<Kind, { button: string; title: string; description: string }>
     button: "Add adjustment",
     title: "Add commission adjustment",
     description:
-      "Correct a month by hand, for example after a partial return. Use a negative amount to reduce the commission. Adjustments can't be edited or deleted; add a reversing one to undo.",
+      "Correct a month by hand, for example after a partial return. Use a negative amount to reduce the commission. The reason is shown to the rep in the sales portal. Adjustments can't be edited or deleted; add a reversing one to undo.",
   },
   payout: {
     button: "Record payout",
