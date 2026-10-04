@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useParams } from "react-router-dom"
 import { ClientsSection } from "../../../components/clients-section"
 import { ContractsSection } from "../../../components/contracts-section"
+import { PortalSection } from "../../../components/portal-section"
 import { ProfileSection } from "../../../components/profile-section"
 import { ReferralSection } from "../../../components/referral-section"
 import { StatementSection } from "../../../components/statement-section"
@@ -42,6 +43,7 @@ const SalesRepDetailPage = () => {
           referral={data.referral}
           referredReps={data.referred_reps}
         />
+        <PortalSection rep={data.sales_rep} portal={data.portal} />
         <ClientsSection repId={data.sales_rep.id} />
         <ContractsSection repId={data.sales_rep.id} />
       </div>

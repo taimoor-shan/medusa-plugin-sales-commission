@@ -13,6 +13,8 @@ const SalesRep = model
     phone: model.text().nullable(),
     is_active: model.boolean().default(true),
     notes: model.text().nullable(),
+    /** The auth identity of the rep's sales portal login; null means no portal access */
+    auth_identity_id: model.text().nullable(),
     assignments: model.hasMany(() => ClientAssignment, { mappedBy: "sales_rep" }),
     contracts: model.hasMany(() => SalesRepContract, { mappedBy: "sales_rep" }),
     commission_entries: model.hasMany(() => CommissionEntry, {
@@ -23,6 +25,13 @@ const SalesRep = model
     }),
     payouts: model.hasMany(() => CommissionPayout, { mappedBy: "sales_rep" }),
   })
-  .indexes([{ on: ["email"], unique: true, where: "deleted_at IS NULL" }])
+  .indexes([
+    { on: ["email"], unique: true, where: "deleted_at IS NULL" },
+    {
+      on: ["auth_identity_id"],
+      unique: true,
+      where: "auth_identity_id IS NOT NULL AND deleted_at IS NULL",
+    },
+  ])
 
 export default SalesRep

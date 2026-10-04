@@ -21,8 +21,9 @@ const REFERRAL_FIELDS = [
 ]
 
 /**
- * The rep, who referred them (`referral`, with the Level 2 rate the referrer
- * earns on this rep's clients) and the reps they referred (`referred_reps`).
+ * The rep, whether they have portal access (`portal`), who referred them
+ * (`referral`, with the Level 2 rate the referrer earns on this rep's clients)
+ * and the reps they referred (`referred_reps`).
  */
 export async function GET(
   req: AuthenticatedMedusaRequest,
@@ -32,19 +33,21 @@ export async function GET(
   const id = req.params.id
 
   const {
-    data: [salesRep],
+    data: [salesRepWithLogin],
   } = await query.graph({
     entity: "sales_rep",
-    fields: SALES_REP_FIELDS,
+    fields: [...SALES_REP_FIELDS, "auth_identity_id"],
     filters: { id },
   })
 
-  if (!salesRep) {
+  if (!salesRepWithLogin) {
     throw new MedusaError(
       MedusaError.Types.NOT_FOUND,
       `Sales rep ${id} was not found`
     )
   }
+  // Which login belongs to the rep stays inside the plugin
+  const { auth_identity_id, ...salesRep } = salesRepWithLogin
 
   const [{ data: upline }, { data: downline }] = await Promise.all([
     query.graph({
@@ -74,6 +77,7 @@ export async function GET(
 
   res.json({
     sales_rep: salesRep,
+    portal: { status: auth_identity_id ? "active" : "none" },
     referral: upline[0]
       ? { ...upline[0], referrer: repById.get(upline[0].referrer_sales_rep_id) }
       : null,

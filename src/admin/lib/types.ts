@@ -21,8 +21,17 @@ export type Referral = {
   referred?: RepSummary
 }
 
+export type PortalState = { status: "none" | "active" }
+
+export type PortalGrant = {
+  portal: PortalState
+  login_url: string | null
+  forgot_password_url: string | null
+}
+
 export type SalesRepDetail = {
   sales_rep: SalesRep
+  portal: PortalState
   referral: Referral | null
   referred_reps: Referral[]
 }

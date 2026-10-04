@@ -61,6 +61,19 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
       await expect(createRep("peter@example.com")).resolves.toBeDefined()
     })
 
+    it("links an auth identity to at most one rep", async () => {
+      const first = await createRep("peter@example.com")
+      const second = await createRep("anna@example.com")
+      await service.updateSalesReps({ id: first.id, auth_identity_id: "authid_1" })
+
+      await expect(
+        service.updateSalesReps({ id: second.id, auth_identity_id: "authid_1" })
+      ).rejects.toThrow()
+
+      // Reps without portal access don't clash with each other
+      await expect(createRep("gabor@example.com")).resolves.toBeDefined()
+    })
+
     it("allows one open assignment per customer", async () => {
       const rep = await createRep("peter@example.com")
       const assign = () =>

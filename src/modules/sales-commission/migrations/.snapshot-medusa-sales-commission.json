@@ -342,6 +342,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "auth_identity_id": {
+          "name": "auth_identity_id",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamptz",
@@ -411,6 +427,15 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_sales_rep_email_unique\" ON \"sales_rep\" (\"email\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_sales_rep_auth_identity_id_unique",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_sales_rep_auth_identity_id_unique\" ON \"sales_rep\" (\"auth_identity_id\") WHERE auth_identity_id IS NOT NULL AND deleted_at IS NULL"
         },
         {
           "keyName": "sales_rep_pkey",
