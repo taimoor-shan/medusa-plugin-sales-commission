@@ -5,6 +5,7 @@ import {
 } from "@medusajs/framework/workflows-sdk"
 import { createRepReferralStep } from "./steps/create-rep-referral"
 import { endOpenRepReferralStep } from "./steps/end-open-rep-referral"
+import { resolveEffectiveFromStep } from "./steps/resolve-effective-from"
 import { validateRepReferralStep } from "./steps/validate-rep-referral"
 
 export type SetRepReferralWorkflowInput = {
@@ -16,14 +17,15 @@ export type SetRepReferralWorkflowInput = {
 
 /**
  * Sets who referred a rep and the Level 2 rate that referrer earns on the
- * rep's clients. A change ends the open referral when the new one starts.
+ * rep's clients, from the start of today (Budapest). A change ends the open
+ * referral when the new one starts.
  */
 export const setRepReferralWorkflow = createWorkflow(
   "set-rep-referral",
   function (input: SetRepReferralWorkflowInput) {
     validateRepReferralStep(input)
 
-    const now = transform({ input }, () => new Date())
+    const now = resolveEffectiveFromStep()
 
     endOpenRepReferralStep(
       transform({ input, now }, ({ input, now }) => ({

@@ -76,7 +76,7 @@ export const ReferralSection = ({
     const confirmed = await prompt({
       title: "End referral?",
       description:
-        "The referrer stops earning Level 2 commission on orders placed from now on. Earlier orders are not affected.",
+        "The referrer stops earning Level 2 commission on orders placed today or later. Earlier days are not affected.",
       confirmText: "End referral",
       cancelText: "Cancel",
     })
@@ -173,8 +173,9 @@ export const ReferralSection = ({
           <Drawer.Body className="flex flex-col gap-y-4 overflow-auto p-4">
             <Text size="small" className="text-ui-fg-subtle">
               The referrer earns this percentage of the net turnover of this
-              rep's clients, on top of this rep's own commission. It applies to
-              orders placed from now on.
+              rep's clients, on top of this rep's own commission. It takes
+              effect from the start of today (Budapest time); earlier days are
+              not affected.
             </Text>
             <div className="flex flex-col gap-y-2">
               <Label>Referred by</Label>

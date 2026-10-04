@@ -14,6 +14,7 @@ Spec: the approved *Infinytree Sales Commission System — Proposal*.
 | When | Once **all** of the order's payments are captured. Counts in the month of the (latest) capture, in the plugin's `timezone` |
 | Who and rate | The assignment in effect when the order was **placed** (`starts_at ≤ order.created_at < ends_at`). The rate is copied onto the entry and never recalculated |
 | Assignments | Changing the rep or rate ends the open assignment and starts a new one at the same instant. One open assignment per customer. History is kept |
+| Effective date | Every change (assigning, moving, changing a rate, ending, setting or ending a referral) takes effect from the **start of that day in Budapest**, so an order placed earlier the same day counts for the new rep or rate. Days before keep what they had |
 | Level 2 | The referrer of the credited rep earns `net value × level2 rate` on top, with a rate per rep-to-rep relationship. One level only; self-referral and loops are rejected |
 | Currency | The order's currency (EUR or HUF). Rounded per entry (HUF to whole forint). Totals are per currency, never converted |
 | Voids | Order canceled, or fully refunded without being canceled. Partial refunds and returns are corrected with an adjustment. A void in the month the commission was earned removes it; a later void shows as a **negative reversal in the month of the void**, so past months never change |
@@ -71,7 +72,7 @@ plugins: [
 ],
 ```
 
-While developing, run `npx medusa plugin:develop` here: it rebuilds on change and pushes into the backend. After a rebuild the backend's dev server can keep serving a stale admin bundle; stop it, delete `node_modules/.vite` in the backend, and start it again.
+While developing, run `npx medusa plugin:develop` here: it rebuilds on change and pushes into the backend. After a rebuild the admin can keep showing the old UI, from two caches: Vite's dependency cache in the backend and the browser's copy of it (Vite serves it as immutable). Stop the dev server, delete `node_modules/.vite` in the backend, start it, then hard-reload the admin tab (Cmd/Ctrl+Shift+R).
 
 **Production:** the backend's `package.json` references `file:.yalc/medusa-plugin-sales-commission`, which doesn't exist inside `.medusa/server` where `postBuild.js` runs `yarn install`. Either commit `.yalc/` and `yalc.lock` and copy `.yalc` into `.medusa/server` in `postBuild.js`, or publish this package to a private registry and depend on its version.
 

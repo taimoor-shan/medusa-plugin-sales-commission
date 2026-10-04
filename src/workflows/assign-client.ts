@@ -5,6 +5,7 @@ import {
 } from "@medusajs/framework/workflows-sdk"
 import { createClientAssignmentStep } from "./steps/create-client-assignment"
 import { endOpenClientAssignmentStep } from "./steps/end-open-client-assignment"
+import { resolveEffectiveFromStep } from "./steps/resolve-effective-from"
 import { validateClientAssignmentStep } from "./steps/validate-client-assignment"
 
 export type AssignClientWorkflowInput = {
@@ -16,15 +17,16 @@ export type AssignClientWorkflowInput = {
 
 /**
  * Assigns a customer to a rep, moves them to another rep, or changes their
- * rate. The open assignment ends at the same instant the new one starts, so
- * every order falls in exactly one assignment.
+ * rate, from the start of today (Budapest). The open assignment ends at the
+ * same instant the new one starts, so every order falls in exactly one
+ * assignment.
  */
 export const assignClientWorkflow = createWorkflow(
   "assign-client",
   function (input: AssignClientWorkflowInput) {
     validateClientAssignmentStep(input)
 
-    const now = transform({ input }, () => new Date())
+    const now = resolveEffectiveFromStep()
 
     endOpenClientAssignmentStep(
       transform({ input, now }, ({ input, now }) => ({

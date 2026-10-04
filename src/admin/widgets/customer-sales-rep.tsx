@@ -86,7 +86,7 @@ const CustomerSalesRepWidget = ({
     const confirmed = await prompt({
       title: "End assignment?",
       description:
-        "Orders this customer places from now on won't earn commission. Orders placed before keep theirs.",
+        "Orders placed today or later won't earn commission. Earlier orders keep theirs.",
       confirmText: "End assignment",
       cancelText: "Cancel",
     })
@@ -178,8 +178,9 @@ const CustomerSalesRepWidget = ({
           </Drawer.Header>
           <Drawer.Body className="flex flex-col gap-y-4 overflow-auto p-4">
             <Text size="small" className="text-ui-fg-subtle">
-              Applies to orders this customer places from now on. Earlier
-              orders keep the rep and rate they were placed with.
+              Takes effect from the start of today (Budapest time), so orders
+              placed earlier today count too. Earlier days keep the rep and
+              rate they were placed with.
             </Text>
             <div className="flex flex-col gap-y-2">
               <Label>Sales rep</Label>
