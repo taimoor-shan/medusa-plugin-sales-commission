@@ -46,17 +46,7 @@ Everything is idempotent: an order is recorded once (unique per order and entry 
 
 ## Install
 
-The plugin ships through yalc during development.
-
-```bash
-# in this folder
-npx medusa plugin:publish          # build and publish to the local yalc store
-
-# in the backend (yalc must be a devDependency: yarn add -D yalc)
-npx medusa plugin:add medusa-plugin-sales-commission
-yarn install
-npx medusa db:migrate
-```
+The backend installs the plugin from a tarball committed in its own repo (`vendor/medusa-plugin-sales-commission-<version>.tgz`, about 90 kB), so `yarn install` on the server needs no registry and no token.
 
 Register it in `medusa-config.ts`:
 
@@ -72,9 +62,26 @@ plugins: [
 ],
 ```
 
-While developing, run `npx medusa plugin:develop` here: it rebuilds on change and pushes into the backend. After a rebuild the admin can keep showing the old UI, from two caches: Vite's dependency cache in the backend and the browser's copy of it (Vite serves it as immutable). Stop the dev server, delete `node_modules/.vite` in the backend, start it, then hard-reload the admin tab (Cmd/Ctrl+Shift+R).
+Create its tables once per database, and again after a release that adds a migration. In production run it from the build, next to where the server starts:
 
-**Production:** the backend's `package.json` references `file:.yalc/medusa-plugin-sales-commission`, which doesn't exist inside `.medusa/server` where `postBuild.js` runs `yarn install`. Either commit `.yalc/` and `yalc.lock` and copy `.yalc` into `.medusa/server` in `postBuild.js`, or publish this package to a private registry and depend on its version.
+```bash
+npx medusa db:migrate           # production: cd .medusa/server && npx medusa db:migrate
+```
+
+### Releasing a new version
+
+```bash
+npm version patch --no-git-tag-version    # a release needs a new version
+npm run release:backend                   # builds, packs into ../infiniytree-backend/vendor/ and points the backend at it
+```
+
+Then commit `package.json`, `yarn.lock` and `vendor/` in the backend, tag the plugin (`git tag v<version> && git push --tags`) and deploy the backend as usual: pull, `yarn install`, `yarn build`, migrate if the release changed a model, restart.
+
+### Developing against the backend
+
+Run `npx medusa plugin:develop` here: it rebuilds on change and pushes into the backend through yalc. The backend needs `yalc` as a devDependency and a one-time `npx medusa plugin:add medusa-plugin-sales-commission`. yalc swaps the backend's dependency for `file:.yalc/...` while you work, so before committing in the backend run `npx yalc retreat medusa-plugin-sales-commission`: it puts the vendored tarball back in `package.json`.
+
+After a rebuild the admin can keep showing the old UI, from two caches: Vite's dependency cache in the backend and the browser's copy of it (Vite serves it as immutable). Stop the dev server, delete `node_modules/.vite` in the backend, start it, then hard-reload the admin tab (Cmd/Ctrl+Shift+R).
 
 ## Admin API
 
