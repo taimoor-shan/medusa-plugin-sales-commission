@@ -1,0 +1,48 @@
+import { z } from "@medusajs/framework/zod"
+import { createFindParams } from "@medusajs/medusa/api/utils/validators"
+
+export const AdminGetSalesRepsParams = createFindParams({
+  limit: 50,
+  offset: 0,
+}).extend({
+  q: z.string().optional(),
+  is_active: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
+})
+export type AdminGetSalesRepsParamsType = z.infer<typeof AdminGetSalesRepsParams>
+
+const email = z.string().trim().pipe(z.email())
+
+export const AdminCreateSalesRep = z.object({
+  name: z.string().trim().min(1),
+  email,
+  phone: z.string().trim().nullish(),
+  notes: z.string().nullish(),
+})
+export type AdminCreateSalesRepType = z.infer<typeof AdminCreateSalesRep>
+
+export const AdminUpdateSalesRep = z.object({
+  name: z.string().trim().min(1).optional(),
+  email: email.optional(),
+  phone: z.string().trim().nullish(),
+  notes: z.string().nullish(),
+  is_active: z.boolean().optional(),
+})
+export type AdminUpdateSalesRepType = z.infer<typeof AdminUpdateSalesRep>
+
+export const AdminUploadSalesRepContract = z.object({
+  file_name: z.string().trim().min(1).max(255),
+  mime_type: z.string(),
+  content_base64: z.string(),
+})
+export type AdminUploadSalesRepContractType = z.infer<
+  typeof AdminUploadSalesRepContract
+>
+
+export const AdminSetRepReferral = z.object({
+  referrer_sales_rep_id: z.string().min(1),
+  level2_rate: z.number().min(0).max(100),
+})
+export type AdminSetRepReferralType = z.infer<typeof AdminSetRepReferral>
