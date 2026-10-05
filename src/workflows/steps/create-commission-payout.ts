@@ -1,5 +1,6 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
+import { currencyDecimals, hasValidPrecision, isCurrencyCode } from "../../lib/money"
 import { isPeriod } from "../../lib/period"
 import { SALES_COMMISSION_MODULE } from "../../modules/sales-commission"
 import SalesCommissionModuleService from "../../modules/sales-commission/service"
@@ -28,6 +29,14 @@ export const createCommissionPayoutStep = createStep(
 
     if (!(input.amount > 0)) {
       throw invalid("A payout must be more than zero")
+    }
+    if (!isCurrencyCode(input.currency_code)) {
+      throw invalid(`${input.currency_code} is not a currency code (use EUR or HUF)`)
+    }
+    if (!hasValidPrecision(input.amount, input.currency_code)) {
+      throw invalid(
+        `${input.currency_code.toUpperCase()} amounts can have at most ${currencyDecimals(input.currency_code)} decimals`
+      )
     }
     if (!isPeriod(input.period)) {
       throw invalid(`${input.period} is not a month (YYYY-MM)`)

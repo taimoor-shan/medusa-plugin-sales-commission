@@ -32,3 +32,16 @@ export const percentOf = (
   currencyCode: string
 ): number =>
   roundMoney(MathBN.div(MathBN.mult(base, ratePercent), 100), currencyCode)
+
+/** Is this a real ISO-4217 code? Intl knows the list, so there is none to keep. */
+export const isCurrencyCode = (code: string): boolean =>
+  /^[A-Za-z]{3}$/.test(code) &&
+  (Intl as unknown as { supportedValuesOf: (key: string) => string[] })
+    .supportedValuesOf("currency")
+    .includes(code.toUpperCase())
+
+/** Has the amount no more decimals than the currency's smallest unit? */
+export const hasValidPrecision = (
+  value: BigNumberInput,
+  currencyCode: string
+): boolean => roundMoney(value, currencyCode) === MathBN.convert(value).toNumber()

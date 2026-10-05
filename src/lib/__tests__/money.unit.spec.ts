@@ -1,4 +1,10 @@
-import { currencyDecimals, percentOf, roundMoney } from "../money"
+import {
+  currencyDecimals,
+  hasValidPrecision,
+  isCurrencyCode,
+  percentOf,
+  roundMoney,
+} from "../money"
 
 describe("currencyDecimals", () => {
   it.each([
@@ -36,5 +42,30 @@ describe("percentOf", () => {
     [-180, 10, "eur", -18],
   ])("%p at %p%% in %s is %p", (base, rate, currency, expected) => {
     expect(percentOf(base, rate, currency)).toBe(expected)
+  })
+})
+
+describe("isCurrencyCode", () => {
+  it.each(["eur", "EUR", "huf", "Usd"])("accepts %s", (code) => {
+    expect(isCurrencyCode(code)).toBe(true)
+  })
+
+  it.each(["xyz", "eu", "euro", "12a", "€€€", ""])("rejects %p", (code) => {
+    expect(isCurrencyCode(code)).toBe(false)
+  })
+})
+
+describe("hasValidPrecision", () => {
+  it.each([
+    [10, "eur", true],
+    [10.5, "eur", true],
+    [-10.55, "eur", true],
+    [10.005, "eur", false],
+    [0.001, "eur", false],
+    [1000, "huf", true],
+    [100.5, "huf", false],
+    ["25.10", "eur", true],
+  ])("%p %s: %p", (amount, currency, expected) => {
+    expect(hasValidPrecision(amount, currency)).toBe(expected)
   })
 })
