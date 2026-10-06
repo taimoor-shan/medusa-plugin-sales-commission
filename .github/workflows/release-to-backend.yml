@@ -1,0 +1,91 @@
+name: Release to backend
+
+# Pushing a version tag (v1.2.3) tests and builds the plugin, vendors the build
+# into the backend repo and opens a pull request there. Run it by hand
+# (Actions, Release to backend, Run workflow) for a dry run that pushes and
+# opens nothing. Setup and usage: README, "Releasing a new version".
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: build and vendor, but push nothing and open no pull request"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-to-backend
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BACKEND_REPO: taimoor-shan/infiniytree-backend
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    steps:
+      - name: Stop early when the backend token is missing
+        if: env.DRY_RUN != 'true'
+        env:
+          BACKEND_REPO_TOKEN: ${{ secrets.BACKEND_REPO_TOKEN }}
+        run: |
+          if [ -z "$BACKEND_REPO_TOKEN" ]; then
+            echo "::error::The BACKEND_REPO_TOKEN secret is missing. See the README, Releasing a new version."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Check the tag matches package.json
+        if: github.event_name == 'push'
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json ($version). Use npm version patch: it bumps, commits and tags in one go."
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run test:unit
+      - run: npm run build
+
+      # After the build: the plugin's tsconfig includes every folder under it
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ env.BACKEND_REPO }}
+          path: backend
+          token: ${{ secrets.BACKEND_REPO_TOKEN || github.token }}
+
+      - name: Vendor the build into the backend
+        env:
+          SKIP_BUILD: "1"
+          RELEASE_YARN_FLAGS: --mode=update-lockfile
+          YARN_ENABLE_IMMUTABLE_INSTALLS: "false"
+        run: |
+          corepack enable
+          npm run release:backend -- backend
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sales-commission-tarball
+          path: backend/vendor/medusa-plugin-sales-commission-*.tgz
+          retention-days: 14
+
+      - name: Open the backend pull request
+        env:
+          GH_TOKEN: ${{ secrets.BACKEND_REPO_TOKEN }}
+        run: bash scripts/open-backend-pr.sh backend

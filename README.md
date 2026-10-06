@@ -70,12 +70,40 @@ npx medusa db:migrate           # production: cd .medusa/server && npx medusa db
 
 ### Releasing a new version
 
+A version tag does the release. Once your change is committed in the plugin repo:
+
+```bash
+npm version patch                       # bumps package.json, commits it and tags v<version>
+git push origin master --follow-tags
+```
+
+The **Release to backend** workflow (`.github/workflows/release-to-backend.yml`) then runs the unit tests, builds the plugin, packs it into `infiniytree-backend/vendor/` and opens a pull request in the backend that changes only `package.json`, `yarn.lock` and `vendor/`. The pull request says whether the release needs `db:migrate`. Merge it and deploy the backend as usual: pull, `yarn install`, `yarn build`, migrate if the pull request says so, restart. If two release pull requests are open at once, merge the newer one and close the older one: both replace the same tarball.
+
+**One-time setup.** The workflow needs a token that can push to the backend repo, which the workflow's own token can't.
+
+1. GitHub, Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token. Resource owner `taimoor-shan`, repository access *Only select repositories* with `infiniytree-backend`, permissions *Contents* and *Pull requests* both *Read and write*. Pick an expiry and note it: after that date the workflow fails with an authentication error until the token is replaced.
+2. Store it as a secret of this repo. The command asks for the value and prints nothing:
+
+```bash
+gh secret set BACKEND_REPO_TOKEN --repo taimoor-shan/medusa-plugin-sales-commission
+```
+
+**Dry run.** Actions, Release to backend, Run workflow (a dry run is the default), or:
+
+```bash
+gh workflow run release-to-backend.yml --repo taimoor-shan/medusa-plugin-sales-commission -f dry_run=true
+```
+
+It builds and vendors, prints the diff and the pull request text and checks that the token can push, but pushes nothing and opens nothing. Run it after the setup and after any change to the workflow.
+
+**Without GitHub Actions.** The local release still works:
+
 ```bash
 npm version patch --no-git-tag-version    # a release needs a new version
 npm run release:backend                   # builds, packs into ../infiniytree-backend/vendor/ and points the backend at it
 ```
 
-Then commit `package.json`, `yarn.lock` and `vendor/` in the backend, tag the plugin (`git tag v<version> && git push --tags`) and deploy the backend as usual: pull, `yarn install`, `yarn build`, migrate if the release changed a model, restart.
+Then commit `package.json`, `yarn.lock` and `vendor/` in the backend, tag the plugin (`git tag v<version> && git push --tags`) and deploy as above.
 
 ### Developing against the backend
 
