@@ -1,6 +1,6 @@
 {
   "name": "medusa-plugin-sales-commission",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Sales commission for the Infinytree shop: per-client rates, Level 2 referrals, payouts and monthly reports",
   "author": "Medusa (https://medusajs.com)",
   "license": "MIT",
