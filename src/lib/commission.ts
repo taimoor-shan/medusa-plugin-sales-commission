@@ -17,6 +17,8 @@ export type OrderSnapshot = {
 type Interval = {
   starts_at: Date | string
   ends_at: Date | string | null
+  /** The interval also stops here without anyone ending it (Level 2 terms) */
+  expires_at?: Date | string | null
 }
 
 export type AssignmentRow = Interval & {
@@ -48,6 +50,12 @@ export type CommissionEntryDraft = {
   base_amount: number
   rate: number
   amount: number
+  /** Set when the entry is converted to the rep's payout currency */
+  settlement_currency_code?: string
+  settlement_amount?: number
+  fx_rate?: number | null
+  fx_rate_date?: string | null
+  fx_source?: string | null
   payment_id: string | null
   earned_at: Date
   period: string
@@ -62,17 +70,23 @@ export const netProductValue = (
     order.currency_code
   )
 
-/** The row whose half-open interval [starts_at, ends_at) contains `at`. */
+/**
+ * The row whose half-open interval [starts_at, end) contains `at`, where the
+ * end is whichever of `ends_at` and `expires_at` comes first.
+ */
 export const findEffective = <T extends Interval>(
   rows: T[],
   at: Date | string
 ): T | undefined => {
   const time = new Date(at).getTime()
+  const stops = (value: Date | string | null | undefined) =>
+    value !== null && value !== undefined && time >= new Date(value).getTime()
 
   return rows.find(
     (row) =>
       new Date(row.starts_at).getTime() <= time &&
-      (row.ends_at === null || time < new Date(row.ends_at).getTime())
+      !stops(row.ends_at) &&
+      !stops(row.expires_at)
   )
 }
 

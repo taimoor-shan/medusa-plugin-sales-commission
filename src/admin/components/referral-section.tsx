@@ -118,6 +118,11 @@ export const ReferralSection = ({
             <Text size="small" leading="compact" className="text-ui-fg-subtle">
               Level 2: {referral.level2_rate}% of this rep's client turnover,
               since {formatDate(referral.starts_at)}
+              {referral.expires_at
+                ? new Date(referral.expires_at) > new Date()
+                  ? `, until ${formatDate(referral.expires_at)}`
+                  : `. It ended on ${formatDate(referral.expires_at)}, so orders placed since earn nothing`
+                : ", until you end it"}
             </Text>
             <div>
               <Button

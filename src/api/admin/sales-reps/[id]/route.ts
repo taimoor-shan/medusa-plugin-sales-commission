@@ -17,6 +17,7 @@ const REFERRAL_FIELDS = [
   "level2_rate",
   "starts_at",
   "ends_at",
+  "expires_at",
   "created_by",
 ]
 

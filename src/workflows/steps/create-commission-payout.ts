@@ -1,66 +1,82 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-import { currencyDecimals, hasValidPrecision, isCurrencyCode } from "../../lib/money"
-import { isPeriod } from "../../lib/period"
+import { toPeriod } from "../../lib/period"
 import { SALES_COMMISSION_MODULE } from "../../modules/sales-commission"
 import SalesCommissionModuleService from "../../modules/sales-commission/service"
+import { loadRepHistory, loadApprovedThrough } from "../../utils/period-activity"
+import { draftPayout, PayoutInput } from "../../utils/payouts"
+import { allLines } from "../../lib/report"
 
-export type CreateCommissionPayoutStepInput = {
-  sales_rep_id: string
-  currency_code: string
-  amount: number
-  period: string
-  paid_at: Date
-  reference?: string | null
-  created_by?: string | null
+export type CreateCommissionPayoutStepInput = PayoutInput & {
+  /**
+   * Record what is paid above the payable amount as a bonus, for this reason,
+   * instead of as an advance to recover
+   */
+  bonus_reason?: string | null
 }
 
-const invalid = (message: string) =>
-  new MedusaError(MedusaError.Types.INVALID_DATA, message)
-
-/** Records a bank transfer made outside the system, against a month. */
+/**
+ * Records a bank transfer made outside the system. It counts against what is
+ * payable, whichever month that was earned in.
+ */
 export const createCommissionPayoutStep = createStep(
   "create-commission-payout",
   async (input: CreateCommissionPayoutStepInput, { container }) => {
     const service: SalesCommissionModuleService = container.resolve(
       SALES_COMMISSION_MODULE
     )
-    await service.retrieveSalesRep(input.sales_rep_id)
+    const rep = await service.retrieveSalesRep(input.sales_rep_id)
+    const [history, approvedThrough] = await Promise.all([
+      loadRepHistory(container, rep.id),
+      loadApprovedThrough(container),
+    ])
+    const { timezone } = service.getOptions()
 
-    if (!(input.amount > 0)) {
-      throw invalid("A payout must be more than zero")
-    }
-    if (!isCurrencyCode(input.currency_code)) {
-      throw invalid(`${input.currency_code} is not a currency code (use EUR or HUF)`)
-    }
-    if (!hasValidPrecision(input.amount, input.currency_code)) {
-      throw invalid(
-        `${input.currency_code.toUpperCase()} amounts can have at most ${currencyDecimals(input.currency_code)} decimals`
-      )
-    }
-    if (!isPeriod(input.period)) {
-      throw invalid(`${input.period} is not a month (YYYY-MM)`)
-    }
-    if (Number.isNaN(new Date(input.paid_at).getTime())) {
-      throw invalid("A payout needs a valid payment date")
-    }
-
-    const payout = await service.createCommissionPayouts({
-      ...input,
-      currency_code: input.currency_code.toLowerCase(),
-      reference: input.reference?.trim() || null,
-      created_by: input.created_by ?? null,
+    const { payout: draft, excess } = draftPayout({
+      rep,
+      input,
+      lines: allLines(history),
+      approvedThrough,
+      timezone,
     })
 
-    return new StepResponse(payout, payout.id)
+    const bonusReason = input.bonus_reason?.trim()
+    if (bonusReason && excess <= 0) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "This payout is not above what is payable, so there is no bonus to record"
+      )
+    }
+
+    const payout = await service.createCommissionPayouts(draft)
+    const bonus = bonusReason
+      ? await service.createCommissionAdjustments({
+          sales_rep_id: rep.id,
+          currency_code: draft.currency_code,
+          amount: excess,
+          period: toPeriod(new Date(), timezone),
+          reason: `Bonus paid with a payout: ${bonusReason}`,
+          kind: "payout_bonus",
+          source_id: payout.id,
+          created_by: draft.created_by,
+        })
+      : null
+
+    return new StepResponse(payout, {
+      payout_id: payout.id,
+      bonus_id: bonus?.id ?? null,
+    })
   },
-  async (payoutId, { container }) => {
-    if (!payoutId) {
+  async (created, { container }) => {
+    if (!created) {
       return
     }
     const service: SalesCommissionModuleService = container.resolve(
       SALES_COMMISSION_MODULE
     )
-    await service.deleteCommissionPayouts(payoutId)
+    if (created.bonus_id) {
+      await service.deleteCommissionAdjustments(created.bonus_id)
+    }
+    await service.deleteCommissionPayouts(created.payout_id)
   }
 )

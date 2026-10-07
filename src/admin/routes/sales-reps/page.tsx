@@ -11,22 +11,36 @@ import {
   useDataTable,
 } from "@medusajs/ui"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { CreateSalesRepModal } from "../../components/create-sales-rep-modal"
 import { sdk } from "../../lib/client"
-import { SalesRep } from "../../lib/types"
+import { formatMoney } from "../../lib/format"
+import { ApplicationList, CurrencyBalance, SalesRep } from "../../lib/types"
 
 const PAGE_SIZE = 20
 
 const columnHelper = createDataTableColumnHelper<SalesRep>()
 
-const columns = [
+type Balances = Record<string, CurrencyBalance[]>
+
+const buildColumns = (balances: Balances) => [
   columnHelper.accessor("name", { header: "Name" }),
   columnHelper.accessor("email", { header: "Email" }),
-  columnHelper.accessor("phone", {
-    header: "Phone",
-    cell: ({ getValue }) => getValue() || "-",
+  columnHelper.accessor("payout_currency_code", {
+    header: "Paid in",
+    cell: ({ getValue }) => (getValue() ? getValue()!.toUpperCase() : "As earned"),
+  }),
+  columnHelper.display({
+    id: "payable",
+    header: "Payable now",
+    cell: ({ row }) => {
+      const payable = (balances[row.original.id] ?? []).filter((b) => b.payable > 0)
+
+      return payable.length
+        ? payable.map((b) => formatMoney(b.payable, b.currency_code)).join(", ")
+        : "-"
+    },
   }),
   columnHelper.accessor("is_active", {
     header: "Status",
@@ -46,6 +60,26 @@ const SalesRepsPage = () => {
     pageSize: PAGE_SIZE,
   })
   const offset = pagination.pageIndex * PAGE_SIZE
+
+  const { data: balanceData } = useQuery({
+    queryKey: ["rep-balances"],
+    queryFn: () =>
+      sdk.client.fetch<{ balances: Balances }>("/admin/sales-commission/balances"),
+  })
+  const columns = useMemo(
+    () => buildColumns(balanceData?.balances ?? {}),
+    [balanceData]
+  )
+
+  // What is waiting for the owner, so it isn't missed
+  const { data: applicationData } = useQuery({
+    queryKey: ["applications", "waiting"],
+    queryFn: () =>
+      sdk.client.fetch<ApplicationList>("/admin/sales-commission/applications", {
+        query: { status: "applied", limit: 1 },
+      }),
+  })
+  const waiting = applicationData?.counts.applied ?? 0
 
   const { data, isLoading } = useQuery({
     queryKey: ["sales-reps", offset, search],
@@ -82,6 +116,14 @@ const SalesRepsPage = () => {
           <Heading>Sales Reps</Heading>
           <div className="flex items-center gap-x-2">
             <DataTable.Search placeholder="Search by name or email" />
+            <Button size="small" variant="secondary" asChild>
+              <Link to="/sales-reps/applications">
+                Applications{waiting > 0 ? ` (${waiting})` : ""}
+              </Link>
+            </Button>
+            <Button size="small" variant="secondary" asChild>
+              <Link to="/sales-reps/payment-run">Payment run</Link>
+            </Button>
             <Button size="small" variant="secondary" asChild>
               <Link to="/sales-reps/report">Monthly report</Link>
             </Button>

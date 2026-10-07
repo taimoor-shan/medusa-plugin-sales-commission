@@ -8,6 +8,7 @@ export type CreateSalesRepStepInput = {
   email: string
   phone?: string | null
   notes?: string | null
+  payout_currency_code?: string | null
 }
 
 export const createSalesRepStep = createStep(
@@ -23,6 +24,7 @@ export const createSalesRepStep = createStep(
       ...input,
       name: input.name.trim(),
       email,
+      payout_currency_code: input.payout_currency_code?.toLowerCase() ?? null,
     })
 
     return new StepResponse(salesRep, salesRep.id)

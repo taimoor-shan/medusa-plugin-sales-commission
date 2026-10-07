@@ -3,7 +3,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { orderIdsForPayments } from "../utils/orders-for-payments"
 import { recordOrderCommissionWorkflow } from "../workflows/record-order-commission"
 import { voidOrderCommissionWorkflow } from "../workflows/void-order-commission"
-import { VoidReason } from "../workflows/steps/void-order-commission"
+import { applyRefundToCommission } from "../utils/refunds"
 
 const LOOKBACK_DAYS = 7
 
@@ -56,29 +56,35 @@ export const reconcileCommissions = async (
   }
 
   let voided = 0
-  const voidOrder = async (orderId: string, reason: VoidReason) => {
+  let reversed = 0
+  for (const order of canceled) {
     try {
       const { result } = await voidOrderCommissionWorkflow(container).run({
-        input: { order_id: orderId, reason },
+        input: { order_id: order.id, reason: "order_canceled" },
       })
       voided += result?.length ? 1 : 0
     } catch (error) {
       logger.error(
-        `[sales-commission] Reconcile: voiding order ${orderId} failed: ${error.message}`
+        `[sales-commission] Reconcile: voiding order ${order.id} failed: ${error.message}`
       )
     }
-  }
-  for (const order of canceled) {
-    await voidOrder(order.id, "order_canceled")
   }
   for (const orderId of await orderIdsForPayments(
     container,
     refunds.map((refund) => refund.payment_id)
   )) {
-    await voidOrder(orderId, "order_refunded")
+    try {
+      const result = await applyRefundToCommission(container, orderId)
+      voided += result.voided ? 1 : 0
+      reversed += result.reversed ? 1 : 0
+    } catch (error) {
+      logger.error(
+        `[sales-commission] Reconcile: refund of order ${orderId} failed: ${error.message}`
+      )
+    }
   }
 
-  return { recorded, voided }
+  return { recorded, voided, reversed }
 }
 
 export default async function reconcileCommissionsJob(
@@ -87,10 +93,10 @@ export default async function reconcileCommissionsJob(
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const since = new Date(Date.now() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000)
 
-  const { recorded, voided } = await reconcileCommissions(container, { since })
+  const { recorded, voided, reversed } = await reconcileCommissions(container, { since })
 
   logger.info(
-    `[sales-commission] Reconciled the last ${LOOKBACK_DAYS} days: ${recorded} orders recorded, ${voided} voided`
+    `[sales-commission] Reconciled the last ${LOOKBACK_DAYS} days: ${recorded} orders recorded, ${voided} voided, ${reversed} part-refunded`
   )
 }
 

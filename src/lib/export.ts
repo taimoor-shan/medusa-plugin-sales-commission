@@ -17,8 +17,10 @@ const SUMMARY_HEADER = [
   "Direct commission",
   "Level 2 commission",
   "Adjustments",
-  "Total",
-  "Paid",
+  "Earned this month",
+  "Paid this month",
+  "Owed at start",
+  "Owed at end",
   "Status",
 ]
 
@@ -31,16 +33,23 @@ const summaryCells = (summary: CurrencySummary) => [
   summary.adjustments,
   summary.total,
   summary.paid,
+  summary.opening,
+  summary.closing,
   summary.status,
 ]
 
-/** A rep's month: one row per line, then the per-currency totals. */
+/**
+ * A rep's month: one row per line with the running balance, then the
+ * per-currency totals. Commission earned in another currency than the rep's
+ * payout currency shows what the order paid, the exchange rate, and the
+ * amount in the payout currency.
+ */
 export const statementCsv = ({
   lines,
   totals,
   timezone,
 }: {
-  lines: StatementLine[]
+  lines: (StatementLine & { balance?: number })[]
   totals: CurrencySummary[]
   timezone: string
 }): string =>
@@ -50,10 +59,14 @@ export const statementCsv = ({
       "Type",
       "Order",
       "Client",
-      "Currency",
       "Net value",
+      "Order currency",
       "Rate %",
-      "Commission",
+      "Commission in order currency",
+      "Exchange rate",
+      "Payout currency",
+      "Amount",
+      "Balance",
       "Note",
     ],
     [
@@ -62,10 +75,14 @@ export const statementCsv = ({
         KIND_LABELS[line.kind],
         line.order_display_id ? `#${line.order_display_id}` : null,
         line.client_name,
-        line.currency_code.toUpperCase(),
-        line.base_amount,
+        line.order_base_amount,
+        line.order_currency_code?.toUpperCase() ?? null,
         line.rate,
+        line.order_amount,
+        line.fx_rate,
+        line.currency_code.toUpperCase(),
         line.amount,
+        line.balance ?? null,
         line.note,
       ]),
       [],

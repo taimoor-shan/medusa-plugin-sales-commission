@@ -1,6 +1,6 @@
 import { SubscriberArgs, type SubscriberConfig } from "@medusajs/framework"
 import { orderIdsForPayments } from "../utils/orders-for-payments"
-import { voidOrderCommissionWorkflow } from "../workflows/void-order-commission"
+import { applyRefundToCommission } from "../utils/refunds"
 
 export default async function salesCommissionPaymentRefunded({
   event: { data },
@@ -10,16 +10,14 @@ export default async function salesCommissionPaymentRefunded({
 
   try {
     for (const orderId of await orderIdsForPayments(container, [data.id])) {
-      const { result } = await voidOrderCommissionWorkflow(container).run({
-        input: { order_id: orderId, reason: "order_refunded" },
-      })
-      if (result?.length) {
+      const { voided, reversed } = await applyRefundToCommission(container, orderId)
+      if (voided) {
         logger.info(
-          `[sales-commission] Voided ${result.length} commission entries of refunded order ${orderId}`
+          `[sales-commission] Voided ${voided} commission entries of refunded order ${orderId}`
         )
-      } else {
+      } else if (reversed) {
         logger.info(
-          `[sales-commission] Order ${orderId} was refunded in part; adjust its commission by hand if needed`
+          `[sales-commission] Took back the refunded share of ${reversed} commission entries of order ${orderId}`
         )
       }
     }

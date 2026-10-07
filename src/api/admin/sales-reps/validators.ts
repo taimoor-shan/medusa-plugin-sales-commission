@@ -15,11 +15,18 @@ export type AdminGetSalesRepsParamsType = z.infer<typeof AdminGetSalesRepsParams
 
 const email = z.string().trim().pipe(z.email())
 
+/** The currencies a rep can be paid in */
+const payoutCurrency = z
+  .string()
+  .transform((code) => code.toLowerCase())
+  .pipe(z.enum(["eur", "huf"]))
+
 export const AdminCreateSalesRep = z.object({
   name: z.string().trim().min(1),
   email,
   phone: z.string().trim().nullish(),
   notes: z.string().nullish(),
+  payout_currency_code: payoutCurrency.nullish(),
 })
 export type AdminCreateSalesRepType = z.infer<typeof AdminCreateSalesRep>
 
@@ -29,6 +36,7 @@ export const AdminUpdateSalesRep = z.object({
   phone: z.string().trim().nullish(),
   notes: z.string().nullish(),
   is_active: z.boolean().optional(),
+  payout_currency_code: payoutCurrency.nullish(),
 })
 export type AdminUpdateSalesRepType = z.infer<typeof AdminUpdateSalesRep>
 

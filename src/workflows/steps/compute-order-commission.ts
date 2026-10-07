@@ -6,23 +6,13 @@ import {
 } from "../../lib/commission"
 import { SALES_COMMISSION_MODULE } from "../../modules/sales-commission"
 import SalesCommissionModuleService from "../../modules/sales-commission/service"
+import { orderClientName } from "../../utils/client-name"
 
 type PaymentRow = {
   id: string
   captured_at: string | Date | null
   canceled_at: string | Date | null
 }
-
-/** Company name, else the person's name, else the email. */
-const clientName = (order: any): string =>
-  order.customer?.company_name?.trim() ||
-  [order.customer?.first_name, order.customer?.last_name]
-    .filter(Boolean)
-    .join(" ")
-    .trim() ||
-  order.customer?.email ||
-  order.email ||
-  ""
 
 /**
  * The entries a paid order should earn, or none when it is already recorded,
@@ -106,7 +96,7 @@ export const computeOrderCommissionStep = createStep(
           created_at: order.created_at!,
           currency_code: order.currency_code,
           customer_id: order.customer_id,
-          client_name: clientName(order),
+          client_name: orderClientName(order),
           item_total: order.item_total as number,
           item_tax_total: order.item_tax_total as number,
         },

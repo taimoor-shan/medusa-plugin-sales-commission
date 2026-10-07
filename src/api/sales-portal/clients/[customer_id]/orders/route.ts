@@ -47,6 +47,9 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
         "currency_code",
         "rate",
         "amount",
+        "settlement_currency_code",
+        "settlement_amount",
+        "fx_rate",
         "voided_at",
       ],
       filters: { sales_rep_id: rep.id, customer_id: customerId, type: "direct" },
@@ -68,6 +71,13 @@ export async function GET(req: MedusaRequest, res: MedusaResponse) {
       currency_code: entry.currency_code,
       rate: toNumber(entry.rate),
       commission: toNumber(entry.amount),
+      ...(entry.fx_rate
+        ? {
+            payout_currency_code: entry.settlement_currency_code,
+            payout_commission: toNumber(entry.settlement_amount),
+            fx_rate: toNumber(entry.fx_rate),
+          }
+        : {}),
       status: entry.voided_at ? "reversed" : "paid",
     })),
     count: metadata?.count ?? entries.length,

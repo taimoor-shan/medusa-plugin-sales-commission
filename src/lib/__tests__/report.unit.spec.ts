@@ -1,7 +1,9 @@
 import {
   AdjustmentRow,
+  allLines,
   buildReport,
   EntryRow,
+  monthSummary,
   PayoutRow,
   statementLines,
   summarize,
@@ -152,6 +154,8 @@ describe("summarize", () => {
         adjustments: -5,
         total: 3,
         paid: 2,
+        opening: 0,
+        closing: 1,
         status: "partial",
       },
     ])
@@ -181,11 +185,11 @@ describe("summarize", () => {
 
   it.each([
     [10, 10, "paid"],
-    [10, 12, "paid"],
+    [10, 12, "overpaid"],
     [10, 4, "partial"],
     [10, 0, "unpaid"],
     [0, 0, "none"],
-    [-3, 0, "none"],
+    [-3, 0, "overpaid"],
   ])("total %p with %p paid is %s", (total, paid, status) => {
     const lines = statementLines({
       period: "2026-11",
@@ -237,5 +241,143 @@ describe("buildReport", () => {
       ["Anna Kiss", "huf", 1500, 0, "unpaid"],
       ["Peter Nagy", "eur", 18, 18, "paid"],
     ])
+  })
+})
+
+describe("allLines", () => {
+  const history = {
+    entries: [paidInNov, voidedSameMonth, paidInOctVoidedInNov],
+    adjustments: [adjustment],
+    payouts: [payout],
+  }
+
+  it("lists every month oldest first, each line carrying its month", () => {
+    expect(allLines(history).map((l) => [l.period, l.kind, l.source_id])).toEqual([
+      ["2026-10", "direct", "ce_3"],
+      ["2026-11", "direct", "ce_1"],
+      ["2026-11", "reversal", "ce_3"],
+      ["2026-11", "adjustment", "cadj_1"],
+      ["2026-11", "payout", "cpay_1"],
+    ])
+  })
+
+  it("shows a line in the rep's settlement currency and keeps what the order was", () => {
+    const [line] = allLines({
+      entries: [
+        entry({
+          id: "fx",
+          currency_code: "eur",
+          base_amount: 1000,
+          amount: 100,
+          settlement_currency_code: "huf",
+          settlement_amount: 39650,
+          fx_rate: 396.5,
+        }),
+      ],
+      adjustments: [],
+      payouts: [],
+    })
+
+    expect({
+      currency: line.currency_code,
+      amount: line.amount,
+      base: line.base_amount,
+      order: [line.order_currency_code, line.order_base_amount, line.order_amount],
+      rate: line.fx_rate,
+    }).toEqual({
+      currency: "huf",
+      amount: 39650,
+      base: 396500,
+      order: ["eur", 1000, 100],
+      rate: 396.5,
+    })
+  })
+
+  it("reverses a converted entry at the rate it was earned at", () => {
+    const lines = allLines({
+      entries: [
+        entry({
+          id: "fx",
+          period: "2026-10",
+          currency_code: "eur",
+          amount: 100,
+          settlement_currency_code: "huf",
+          settlement_amount: 39650,
+          fx_rate: 396.5,
+          voided_at: new Date("2026-11-10T09:00:00Z"),
+          void_period: "2026-11",
+          void_reason: "order_refunded",
+        }),
+      ],
+      adjustments: [],
+      payouts: [],
+    })
+
+    expect(lines.map((l) => [l.period, l.kind, l.currency_code, l.amount])).toEqual([
+      ["2026-10", "direct", "huf", 39650],
+      ["2026-11", "reversal", "huf", -39650],
+    ])
+  })
+})
+
+describe("monthSummary", () => {
+  const lines = allLines({
+    entries: [
+      entry({ id: "m1", period: "2026-09", earned_at: new Date("2026-09-10T10:00:00Z"), amount: 1000, base_amount: 10000 }),
+      entry({ id: "m2", period: "2026-10", earned_at: new Date("2026-10-10T10:00:00Z"), amount: 500, base_amount: 5000 }),
+    ],
+    adjustments: [],
+    payouts: [
+      { ...payout, id: "p1", amount: 800, period: "2026-09", paid_at: new Date("2026-09-28T10:00:00Z") },
+    ],
+  })
+
+  it("carries what an earlier month left owing into the next one", () => {
+    const [october] = monthSummary(lines, "2026-10")
+
+    expect([october.opening, october.total, october.paid, october.closing, october.status]).toEqual([
+      200, 500, 0, 700, "unpaid",
+    ])
+  })
+
+  it("keeps showing a balance in a month with no activity", () => {
+    const [november] = monthSummary(lines, "2026-11")
+
+    expect([november.opening, november.total, november.closing, november.status]).toEqual([
+      700, 0, 700, "unpaid",
+    ])
+  })
+
+  it("shows a payment made beyond what was earned as a negative balance", () => {
+    const overpaid = allLines({
+      entries: [entry({ id: "o1", period: "2026-09", earned_at: new Date("2026-09-10T10:00:00Z"), amount: 1000 })],
+      adjustments: [],
+      payouts: [{ ...payout, id: "p2", amount: 1200, period: "2026-09", paid_at: new Date("2026-09-28T10:00:00Z") }],
+    })
+
+    const [september] = monthSummary(overpaid, "2026-09")
+    const [october] = monthSummary(overpaid, "2026-10")
+
+    expect([september.closing, september.status, october.opening]).toEqual([-200, "overpaid", -200])
+  })
+
+  it("does not lose a clawback that is larger than a month's earnings", () => {
+    const clawback = allLines({
+      entries: [
+        entry({ id: "c1", period: "2026-09", earned_at: new Date("2026-09-10T10:00:00Z"), amount: 400,
+          voided_at: new Date("2026-10-12T10:00:00Z"), void_period: "2026-10", void_reason: "order_refunded" }),
+        entry({ id: "c2", period: "2026-10", earned_at: new Date("2026-10-20T10:00:00Z"), amount: 100 }),
+        entry({ id: "c3", period: "2026-11", earned_at: new Date("2026-11-05T10:00:00Z"), amount: 500 }),
+      ],
+      adjustments: [],
+      payouts: [{ ...payout, id: "p3", amount: 400, period: "2026-09", paid_at: new Date("2026-09-30T10:00:00Z") }],
+    })
+
+    const [october] = monthSummary(clawback, "2026-10")
+    const [november] = monthSummary(clawback, "2026-11")
+
+    // October: 100 earned, 400 taken back. The -300 is carried, not dropped.
+    expect([october.opening, october.total, october.closing]).toEqual([0, -300, -300])
+    expect([november.opening, november.total, november.closing]).toEqual([-300, 500, 200])
   })
 })

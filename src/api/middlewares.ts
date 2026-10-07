@@ -6,13 +6,27 @@ import {
 } from "@medusajs/framework/http"
 import { AdminAssignClient } from "./admin/customers/validators"
 import {
+  AdminAddFxRate,
+  AdminApproveCommissionPeriods,
   AdminCommissionPeriodParams,
   AdminCreateCommissionAdjustment,
   AdminCreateCommissionPayout,
+  AdminRecordPaymentRun,
 } from "./admin/sales-commission/validators"
 import { listSalesRepsQueryConfig } from "./admin/sales-reps/query-config"
+import {
+  AdminApproveApplication,
+  AdminDeclineApplication,
+  AdminListApplications,
+} from "./admin/sales-commission/applications/validators"
+import { ApplyToInvite } from "./sales-invites/validators"
 import { ensureActiveSalesRep } from "./sales-portal/middlewares"
-import { PortalPageParams, PortalPeriodParams } from "./sales-portal/validators"
+import {
+  PortalInviteRecruit,
+  PortalPageParams,
+  PortalPeriodParams,
+  PortalResendInvite,
+} from "./sales-portal/validators"
 import {
   AdminCreateSalesRep,
   AdminGetSalesRepsParams,
@@ -76,9 +90,49 @@ export default defineMiddlewares({
       middlewares: [validateAndTransformQuery(AdminCommissionPeriodParams, {})],
     },
     {
+      matcher: "/admin/sales-commission/periods",
+      method: "POST",
+      middlewares: [validateAndTransformBody(AdminApproveCommissionPeriods)],
+    },
+    {
+      matcher: "/admin/sales-commission/fx-rates",
+      method: "POST",
+      middlewares: [validateAndTransformBody(AdminAddFxRate)],
+    },
+    {
+      matcher: "/admin/sales-commission/payment-run",
+      method: "POST",
+      middlewares: [validateAndTransformBody(AdminRecordPaymentRun)],
+    },
+    {
+      matcher: "/admin/sales-commission/applications",
+      method: "GET",
+      middlewares: [validateAndTransformQuery(AdminListApplications, {})],
+    },
+    {
+      matcher: "/admin/sales-commission/applications/:id/approve",
+      method: "POST",
+      // base64 of a 10 MB contract is ~13.4 MB
+      bodyParser: { sizeLimit: "15mb" },
+      middlewares: [validateAndTransformBody(AdminApproveApplication)],
+    },
+    {
+      matcher: "/admin/sales-commission/applications/:id/decline",
+      method: "POST",
+      middlewares: [validateAndTransformBody(AdminDeclineApplication)],
+    },
+    {
       matcher: "/admin/customers/:id/sales-rep-assignment",
       method: "POST",
       middlewares: [validateAndTransformBody(AdminAssignClient)],
+    },
+
+    // The candidate's invite page: no sign-in, the personal link is the
+    // credential. Kept outside /sales-portal, which needs a signed-in rep.
+    {
+      matcher: "/sales-invites/:token/apply",
+      method: "POST",
+      middlewares: [validateAndTransformBody(ApplyToInvite)],
     },
 
     // Sales portal: everything under /sales-portal needs a signed-in rep who
@@ -90,6 +144,16 @@ export default defineMiddlewares({
         authenticate("sales_rep", ["session", "bearer"]),
         ensureActiveSalesRep,
       ],
+    },
+    {
+      matcher: "/sales-portal/recruits",
+      method: "POST",
+      middlewares: [validateAndTransformBody(PortalInviteRecruit)],
+    },
+    {
+      matcher: "/sales-portal/recruits/:id/resend",
+      method: "POST",
+      middlewares: [validateAndTransformBody(PortalResendInvite)],
     },
     ...["/sales-portal/summary", "/sales-portal/statement", "/sales-portal/clients"].map(
       (matcher) => ({

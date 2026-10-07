@@ -1,12 +1,14 @@
-import { portalClients, portalStatementLines } from "../portal-view"
-import { StatementLine } from "../report"
+import { PendingLine } from "../pending"
+import { portalClients, portalPendingLines, portalStatementLines } from "../portal-view"
+import { StatementEntryLine } from "../statement"
 
-const line = (overrides: Partial<StatementLine>): StatementLine => ({
+const line = (overrides: Partial<StatementEntryLine>): StatementEntryLine => ({
   kind: "direct",
   entry_type: null,
   source_id: "ce_x",
   sales_rep_id: "srep_peter",
   date: new Date("2026-11-05T10:00:00Z"),
+  period: "2026-11",
   currency_code: "eur",
   order_id: "order_x",
   order_display_id: 1001,
@@ -16,7 +18,13 @@ const line = (overrides: Partial<StatementLine>): StatementLine => ({
   base_amount: 180,
   rate: 10,
   amount: 18,
+  order_currency_code: "eur",
+  order_base_amount: 180,
+  order_amount: 18,
+  fx_rate: null,
   note: null,
+  balance: 18,
+  status: "earned",
   ...overrides,
 })
 
@@ -36,6 +44,11 @@ describe("portalStatementLines", () => {
         net_value: 180,
         rate: 10,
         amount: 18,
+        status: "earned",
+        balance: 18,
+        order_currency_code: null,
+        order_amount: null,
+        fx_rate: null,
         note: null,
       },
     ])
@@ -55,16 +68,21 @@ describe("portalStatementLines", () => {
 
     expect(Object.keys(shown).sort()).toEqual([
       "amount",
+      "balance",
       "client_name",
       "currency_code",
       "customer_id",
       "date",
+      "fx_rate",
       "kind",
       "net_value",
       "note",
+      "order_amount",
+      "order_currency_code",
       "order_number",
       "rate",
       "referred_rep_name",
+      "status",
     ])
     expect(JSON.stringify(shown)).not.toMatch(/order_secret|srep_other|ce_secret/)
   })
@@ -117,6 +135,11 @@ describe("portalStatementLines", () => {
         net_value: 280,
         rate: 5,
         amount: 14,
+        status: "earned",
+        balance: 18,
+        order_currency_code: null,
+        order_amount: null,
+        fx_rate: null,
         note: null,
       },
     ])
@@ -124,7 +147,7 @@ describe("portalStatementLines", () => {
   })
 
   it("keeps different Level 2 rates and currencies apart", () => {
-    const l2 = (overrides: Partial<StatementLine>) =>
+    const l2 = (overrides: Partial<StatementEntryLine>) =>
       line({ kind: "level2", source_sales_rep_id: "srep_peter", ...overrides })
 
     const shown = portalStatementLines(
@@ -156,6 +179,49 @@ describe("portalStatementLines", () => {
       ["adjustment", -5, "Partial return on #1001", null],
       ["payout", 13, "Bank transfer 2026-12-02", null],
     ])
+  })
+
+  it("shows what the order paid and the exchange rate when it was converted", () => {
+    const [shown] = portalStatementLines(
+      [
+        line({
+          currency_code: "huf",
+          base_amount: 396500,
+          amount: 39650,
+          order_currency_code: "eur",
+          order_base_amount: 1000,
+          order_amount: 100,
+          fx_rate: 396.5,
+          balance: 39650,
+        }),
+      ],
+      names
+    )
+
+    expect({
+      currency: shown.currency_code,
+      amount: shown.amount,
+      order: [shown.order_currency_code, shown.order_amount],
+      rate: shown.fx_rate,
+    }).toEqual({ currency: "huf", amount: 39650, order: ["eur", 100], rate: 396.5 })
+  })
+
+  it("never exposes Level 2 conversion details, which belong to other reps' orders", () => {
+    const [shown] = portalStatementLines(
+      [
+        line({
+          kind: "level2",
+          source_sales_rep_id: "srep_peter",
+          currency_code: "huf",
+          fx_rate: 396.5,
+          order_currency_code: "eur",
+          order_amount: 100,
+        }),
+      ],
+      names
+    )
+
+    expect([shown.order_currency_code, shown.order_amount, shown.fx_rate]).toEqual([null, null, null])
   })
 
   it("falls back to a neutral name when the referred rep is unknown", () => {
@@ -249,5 +315,109 @@ describe("portalClients", () => {
       { currency_code: "eur", turnover: 180, commission: 18 },
       { currency_code: "huf", turnover: 50000, commission: 5000 },
     ])
+  })
+})
+
+describe("portalPendingLines", () => {
+  const pending = (overrides: Partial<PendingLine> = {}): PendingLine => ({
+    sales_rep_id: "srep_peter",
+    type: "direct",
+    order_id: "order_secret",
+    order_display_id: 1051,
+    order_created_at: new Date("2026-10-05T09:00:00Z"),
+    customer_id: "cus_1",
+    client_name: "Green Office Kft.",
+    source_sales_rep_id: null,
+    currency_code: "eur",
+    base_amount: 180,
+    rate: 10,
+    amount: 18,
+    settlement_currency_code: "eur",
+    settlement_amount: 18,
+    settlement_base_amount: 180,
+    fx_rate: null,
+    ...overrides,
+  })
+
+  it("shows an unpaid order of the rep's own with what it would earn", () => {
+    expect(portalPendingLines([pending()], names)).toEqual([
+      {
+        kind: "commission",
+        date: "2026-10-05T09:00:00.000Z",
+        currency_code: "eur",
+        order_number: 1051,
+        customer_id: "cus_1",
+        client_name: "Green Office Kft.",
+        referred_rep_name: null,
+        net_value: 180,
+        rate: 10,
+        amount: 18,
+        status: "pending",
+        balance: null,
+        order_currency_code: null,
+        order_amount: null,
+        fx_rate: null,
+        note: null,
+      },
+    ])
+  })
+
+  it("exposes only the allowed fields", () => {
+    const [shown] = portalPendingLines([pending()], names)
+
+    expect(JSON.stringify(shown)).not.toMatch(/order_secret|srep_peter/)
+  })
+
+  it("shows the expected amount in the payout currency with what the order is", () => {
+    const [shown] = portalPendingLines(
+      [
+        pending({
+          settlement_currency_code: "huf",
+          settlement_amount: 7200,
+          settlement_base_amount: 72000,
+          fx_rate: 400,
+        }),
+      ],
+      names
+    )
+
+    expect([shown.currency_code, shown.amount, shown.net_value, shown.order_currency_code, shown.order_amount, shown.fx_rate])
+      .toEqual(["huf", 7200, 72000, "eur", 18, 400])
+  })
+
+  it("sums Level 2 per referred rep without naming clients or orders", () => {
+    const l2 = (n: number) =>
+      pending({
+        type: "level2",
+        order_id: `order_${n}`,
+        order_display_id: 2000 + n,
+        customer_id: `cus_${n}`,
+        client_name: `Secret Client ${n}`,
+        source_sales_rep_id: "srep_peter",
+        order_created_at: new Date(`2026-10-0${n}T09:00:00Z`),
+        rate: 5,
+        amount: 9,
+        settlement_amount: 9,
+      })
+
+    const shown = portalPendingLines([l2(1), l2(2)], names)
+
+    expect(shown).toHaveLength(1)
+    expect([shown[0].kind, shown[0].referred_rep_name, shown[0].net_value, shown[0].amount]).toEqual([
+      "level2", "Peter Nagy", 360, 18,
+    ])
+    expect(JSON.stringify(shown)).not.toMatch(/Secret Client|cus_1|2001/)
+  })
+
+  it("lists the oldest order first", () => {
+    const shown = portalPendingLines(
+      [
+        pending({ order_display_id: 1052, order_created_at: new Date("2026-10-06T09:00:00Z") }),
+        pending({ order_display_id: 1051 }),
+      ],
+      names
+    )
+
+    expect(shown.map((l) => l.order_number)).toEqual([1051, 1052])
   })
 })

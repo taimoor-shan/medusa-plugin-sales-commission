@@ -1,9 +1,10 @@
 import { MedusaError } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
-import { currencyDecimals, hasValidPrecision, isCurrencyCode } from "../../lib/money"
 import { isPeriod } from "../../lib/period"
 import { SALES_COMMISSION_MODULE } from "../../modules/sales-commission"
 import SalesCommissionModuleService from "../../modules/sales-commission/service"
+import { loadApprovedThrough } from "../../utils/period-activity"
+import { assertMoney, assertPayoutCurrency } from "../../utils/payout-rules"
 
 export type CreateCommissionAdjustmentStepInput = {
   sales_rep_id: string
@@ -18,14 +19,17 @@ export type CreateCommissionAdjustmentStepInput = {
 const invalid = (message: string) =>
   new MedusaError(MedusaError.Types.INVALID_DATA, message)
 
-/** Adjustments are append-only: a mistake is fixed with a reversing one. */
+/**
+ * Adjustments are append-only: a mistake is fixed with a reversing one. They
+ * go in a month that is still open, so an approved month never changes.
+ */
 export const createCommissionAdjustmentStep = createStep(
   "create-commission-adjustment",
   async (input: CreateCommissionAdjustmentStepInput, { container }) => {
     const service: SalesCommissionModuleService = container.resolve(
       SALES_COMMISSION_MODULE
     )
-    await service.retrieveSalesRep(input.sales_rep_id)
+    const rep = await service.retrieveSalesRep(input.sales_rep_id)
 
     const reason = input.reason.trim()
     if (!reason) {
@@ -34,16 +38,16 @@ export const createCommissionAdjustmentStep = createStep(
     if (!input.amount) {
       throw invalid("An adjustment can't be zero")
     }
-    if (!isCurrencyCode(input.currency_code)) {
-      throw invalid(`${input.currency_code} is not a currency code (use EUR or HUF)`)
-    }
-    if (!hasValidPrecision(input.amount, input.currency_code)) {
-      throw invalid(
-        `${input.currency_code.toUpperCase()} amounts can have at most ${currencyDecimals(input.currency_code)} decimals`
-      )
-    }
+    assertMoney(input.amount, input.currency_code, "An adjustment")
+    assertPayoutCurrency(rep, input.currency_code)
     if (!isPeriod(input.period)) {
       throw invalid(`${input.period} is not a month (YYYY-MM)`)
+    }
+    const approvedThrough = await loadApprovedThrough(container)
+    if (approvedThrough && input.period <= approvedThrough) {
+      throw invalid(
+        `${input.period} is already approved and can't change. Add the adjustment to an open month`
+      )
     }
 
     const adjustment = await service.createCommissionAdjustments({

@@ -5,6 +5,7 @@ export const SALES_REP_FIELDS = [
   "phone",
   "notes",
   "is_active",
+  "payout_currency_code",
   "created_at",
   "updated_at",
 ]

@@ -8,6 +8,7 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import { computeOrderCommissionStep } from "./steps/compute-order-commission"
+import { convertCommissionEntriesStep } from "./steps/convert-commission-entries"
 import { createCommissionEntriesStep } from "./steps/create-commission-entries"
 
 export type RecordOrderCommissionWorkflowInput = { order_id: string }
@@ -27,7 +28,8 @@ export const recordOrderCommissionWorkflow = createWorkflow(
     acquireLockStep({ key: lockKey, timeout: 30, ttl: 120 })
 
     const drafts = computeOrderCommissionStep(input)
-    const entries = createCommissionEntriesStep(drafts)
+    const converted = convertCommissionEntriesStep(drafts)
+    const entries = createCommissionEntriesStep(converted)
 
     releaseLockStep({ key: lockKey })
 

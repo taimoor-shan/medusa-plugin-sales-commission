@@ -7,8 +7,12 @@ import {
   MedusaError,
 } from "@medusajs/framework/utils"
 import { statementCsv } from "../../../../../lib/export"
-import { statementLines, summarize } from "../../../../../lib/report"
-import { loadPeriodActivity } from "../../../../../utils/period-activity"
+import { allLines } from "../../../../../lib/report"
+import { buildStatement } from "../../../../../lib/statement"
+import {
+  loadApprovedThrough,
+  loadRepHistory,
+} from "../../../../../utils/period-activity"
 import {
   requestedPeriod,
   sendCsv,
@@ -16,7 +20,10 @@ import {
   wantsCsv,
 } from "../../../sales-commission/helpers"
 
-/** A rep's month: commission lines, reversals, adjustments, payouts, totals. */
+/**
+ * A rep's month: lines with the running balance carried from earlier months,
+ * and the totals with what was owed at the start and the end of the month.
+ */
 export async function GET(
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse
@@ -28,7 +35,7 @@ export async function GET(
     data: [salesRep],
   } = await query.graph({
     entity: "sales_rep",
-    fields: ["id", "name", "email"],
+    fields: ["id", "name", "email", "payout_currency_code"],
     filters: { id: req.params.id },
   })
   if (!salesRep) {
@@ -38,20 +45,23 @@ export async function GET(
     )
   }
 
-  const activity = await loadPeriodActivity(req.scope, {
+  const [history, approvedThrough] = await Promise.all([
+    loadRepHistory(req.scope, salesRep.id),
+    loadApprovedThrough(req.scope),
+  ])
+  const statement = buildStatement({
+    lines: allLines(history),
     period,
-    salesRepId: salesRep.id,
+    approvedThrough,
   })
-  const lines = statementLines({ period, ...activity })
-  const totals = summarize(lines)
 
   if (wantsCsv(req)) {
     return sendCsv(
       res,
       `commission-statement-${slug(salesRep.name)}-${period}.csv`,
-      statementCsv({ lines, totals, timezone })
+      statementCsv({ lines: statement.lines, totals: statement.totals, timezone })
     )
   }
 
-  res.json({ period, sales_rep: salesRep, lines, totals })
+  res.json({ ...statement, sales_rep: salesRep })
 }

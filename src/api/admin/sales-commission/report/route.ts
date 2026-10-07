@@ -5,10 +5,16 @@ import {
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { reportCsv } from "../../../../lib/export"
 import { buildReport } from "../../../../lib/report"
-import { loadPeriodActivity } from "../../../../utils/period-activity"
+import {
+  loadAllHistory,
+  loadApprovedThrough,
+} from "../../../../utils/period-activity"
 import { requestedPeriod, sendCsv, wantsCsv } from "../helpers"
 
-/** Every rep's totals for a month, per currency. */
+/**
+ * Every rep's month per currency: what was owed at the start, what the month
+ * earned, what was paid, and what is owed at the end.
+ */
 export async function GET(
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse
@@ -16,14 +22,15 @@ export async function GET(
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const { period } = requestedPeriod(req)
 
-  const [{ data: reps }, activity] = await Promise.all([
+  const [{ data: reps }, history, approvedThrough] = await Promise.all([
     query.graph({
       entity: "sales_rep",
       fields: ["id", "name", "email"],
     }),
-    loadPeriodActivity(req.scope, { period }),
+    loadAllHistory(req.scope),
+    loadApprovedThrough(req.scope),
   ])
-  const rows = buildReport({ period, reps, ...activity })
+  const rows = buildReport({ period, reps, ...history })
 
   if (wantsCsv(req)) {
     return sendCsv(
@@ -33,5 +40,10 @@ export async function GET(
     )
   }
 
-  res.json({ period, rows })
+  res.json({
+    period,
+    approved: approvedThrough !== null && period <= approvedThrough,
+    approved_through: approvedThrough,
+    rows,
+  })
 }

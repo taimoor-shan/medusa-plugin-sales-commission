@@ -1,4 +1,4 @@
-import { PaymentStatus } from "./types"
+import { Application, ApplicationStatus, LineStatus, PaymentStatus } from "./types"
 
 const TIME_ZONE = "Europe/Budapest"
 
@@ -63,15 +63,42 @@ export const recentPeriods = (count = 24) => {
 
 export const currentPeriod = () => recentPeriods(1)[0].value
 
+type BadgeColor = "green" | "orange" | "red" | "blue" | "grey"
+
+/** What a month leaves owing: settled, partly paid, still owed, or paid ahead. */
 export const STATUS_BADGES: Record<
   PaymentStatus,
-  { label: string; color: "green" | "orange" | "red" | "grey" }
+  { label: string; color: BadgeColor }
 > = {
-  paid: { label: "Paid", color: "green" },
+  paid: { label: "Settled", color: "green" },
   partial: { label: "Partly paid", color: "orange" },
-  unpaid: { label: "Unpaid", color: "red" },
+  unpaid: { label: "Owed", color: "red" },
+  overpaid: { label: "Paid ahead", color: "orange" },
   none: { label: "Nothing due", color: "grey" },
 }
+
+export const LINE_BADGES: Record<LineStatus, { label: string; color: BadgeColor }> = {
+  earned: { label: "Earned", color: "blue" },
+  payable: { label: "Payable", color: "green" },
+  reversed: { label: "Reversed", color: "orange" },
+  adjustment: { label: "Adjustment", color: "grey" },
+  paid: { label: "Paid", color: "green" },
+}
+
+/** "March 2026" for "2026-03". */
+export const monthLabel = (period: string) =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(`${period}-01T00:00:00Z`))
+
+/** The decimals a currency is shown and entered with: forint has none. */
+export const currencyStep = (currencyCode: string) =>
+  ZERO_DECIMAL_CURRENCIES.has(currencyCode.toUpperCase()) ? "1" : "0.01"
+
+/** The year of today in Budapest, "2026". */
+export const currentYear = () => today().slice(0, 4)
 
 export const clientName = (customer?: {
   email: string
@@ -86,3 +113,25 @@ export const clientName = (customer?: {
 
 export const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Something went wrong"
+
+/** Where an application stands, as the owner reads it. */
+export const applicationBadge = (
+  application: Pick<Application, "status" | "expired">
+): { label: string; color: BadgeColor } => {
+  if (application.status === "invited" && application.expired) {
+    return { label: "Link expired", color: "grey" }
+  }
+  const badges: Record<ApplicationStatus, { label: string; color: BadgeColor }> = {
+    invited: { label: "Invited", color: "blue" },
+    applied: { label: "Waiting for review", color: "orange" },
+    approved: { label: "Approved", color: "green" },
+    declined: { label: "Declined", color: "red" },
+    canceled: { label: "Canceled", color: "grey" },
+  }
+
+  return badges[application.status]
+}
+
+/** How long Level 2 lasts, as the owner picks it. */
+export const level2Duration = (months: number | null) =>
+  months ? `${months} months from approval` : "Until I end it"

@@ -21,7 +21,7 @@ export const validateClientAssignmentStep = createStep(
       data: [customer],
     } = await query.graph({
       entity: "customer",
-      fields: ["id"],
+      fields: ["id", "email"],
       filters: { id: input.customer_id },
     })
     if (!customer) {
@@ -39,6 +39,17 @@ export const validateClientAssignmentStep = createStep(
       throw new MedusaError(
         MedusaError.Types.INVALID_DATA,
         `Sales rep ${salesRep.name} is inactive and can't take new clients`
+      )
+    }
+
+    // A rep earning commission on their own purchases isn't selling anything
+    if (
+      customer.email &&
+      customer.email.trim().toLowerCase() === salesRep.email.trim().toLowerCase()
+    ) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `${salesRep.name} can't be assigned their own customer account`
       )
     }
 

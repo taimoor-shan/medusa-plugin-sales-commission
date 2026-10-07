@@ -19,6 +19,7 @@ import {
   currentPeriod,
   errorMessage,
   formatMoney,
+  monthLabel,
   STATUS_BADGES,
 } from "../../../lib/format"
 import { ReportRow } from "../../../lib/types"
@@ -30,7 +31,12 @@ const CommissionReportPage = () => {
   const { data, isLoading } = useQuery({
     queryKey: ["commission-report", period],
     queryFn: () =>
-      sdk.client.fetch<{ period: string; rows: ReportRow[] }>(
+      sdk.client.fetch<{
+        period: string
+        approved: boolean
+        approved_through: string | null
+        rows: ReportRow[]
+      }>(
         "/admin/sales-commission/report",
         { query: { period } }
       ),
@@ -47,14 +53,25 @@ const CommissionReportPage = () => {
     <Container className="divide-y p-0">
       <div className="flex flex-col items-start justify-between gap-2 px-6 py-4 md:flex-row md:items-center">
         <div className="flex flex-col gap-y-1">
-          <Heading>Commission report</Heading>
+          <div className="flex items-center gap-x-2">
+            <Heading>Commission report</Heading>
+            {data && (
+              <Badge size="2xsmall" color={data.approved ? "green" : "orange"}>
+                {data.approved ? "Approved" : "Open"}
+              </Badge>
+            )}
+          </div>
           <Text size="small" className="text-ui-fg-subtle">
-            Commission counts in the month the order was paid. Totals are per
-            currency, without conversion.
+            What each rep was owed at the start of {monthLabel(period)}, what the
+            month earned and paid, and what is owed at the end. Commission
+            counts in the month the order was paid. Totals are per currency.
           </Text>
         </div>
         <div className="flex items-center gap-x-2">
           <PeriodSelect value={period} onChange={setPeriod} />
+          <Button size="small" variant="secondary" asChild>
+            <Link to="/sales-reps/payment-run">Payment run</Link>
+          </Button>
           <Button size="small" variant="secondary" onClick={exportCsv}>
             <ArrowDownTray />
             Export CSV
@@ -70,18 +87,19 @@ const CommissionReportPage = () => {
           </Text>
         </div>
       ) : (
+        <div className="overflow-x-auto">
         <Table>
           <Table.Header>
             <Table.Row>
               <Table.HeaderCell>Sales rep</Table.HeaderCell>
               <Table.HeaderCell>Currency</Table.HeaderCell>
-              <Table.HeaderCell className="text-right">Turnover</Table.HeaderCell>
-              <Table.HeaderCell className="text-right">Level 2 turnover</Table.HeaderCell>
+              <Table.HeaderCell className="text-right">Owed at start</Table.HeaderCell>
               <Table.HeaderCell className="text-right">Direct</Table.HeaderCell>
               <Table.HeaderCell className="text-right">Level 2</Table.HeaderCell>
               <Table.HeaderCell className="text-right">Adjustments</Table.HeaderCell>
-              <Table.HeaderCell className="text-right">Total</Table.HeaderCell>
+              <Table.HeaderCell className="text-right">Earned</Table.HeaderCell>
               <Table.HeaderCell className="text-right">Paid</Table.HeaderCell>
+              <Table.HeaderCell className="text-right">Owed at end</Table.HeaderCell>
               <Table.HeaderCell>Status</Table.HeaderCell>
             </Table.Row>
           </Table.Header>
@@ -102,13 +120,13 @@ const CommissionReportPage = () => {
                     </Link>
                   </Table.Cell>
                   <Table.Cell>{row.currency_code.toUpperCase()}</Table.Cell>
-                  <Table.Cell className="text-right">{money(row.turnover)}</Table.Cell>
-                  <Table.Cell className="text-right">{money(row.level2_turnover)}</Table.Cell>
+                  <Table.Cell className="text-right">{money(row.opening)}</Table.Cell>
                   <Table.Cell className="text-right">{money(row.direct)}</Table.Cell>
                   <Table.Cell className="text-right">{money(row.level2)}</Table.Cell>
                   <Table.Cell className="text-right">{money(row.adjustments)}</Table.Cell>
                   <Table.Cell className="text-right">{money(row.total)}</Table.Cell>
                   <Table.Cell className="text-right">{money(row.paid)}</Table.Cell>
+                  <Table.Cell className="text-right">{money(row.closing)}</Table.Cell>
                   <Table.Cell>
                     <Badge size="2xsmall" color={badge.color}>
                       {badge.label}
@@ -119,6 +137,7 @@ const CommissionReportPage = () => {
             })}
           </Table.Body>
         </Table>
+        </div>
       )}
     </Container>
   )

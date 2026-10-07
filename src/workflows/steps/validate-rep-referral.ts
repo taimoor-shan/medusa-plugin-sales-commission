@@ -26,7 +26,15 @@ export const validateRepReferralStep = createStep(
       throw invalid("Level 2 rate must be between 0 and 100 percent")
     }
 
-    const openReferrals = await service.listRepReferrals({ ends_at: null })
+    // A referral past its expiry no longer earns Level 2, so it neither
+    // closes a loop nor counts as the referral already in place
+    const now = Date.now()
+    const openReferrals = (
+      await service.listRepReferrals({ ends_at: null })
+    ).filter(
+      (referral) =>
+        !referral.expires_at || new Date(referral.expires_at).getTime() > now
+    )
     const error = referralError({
       referrerId: input.referrer_sales_rep_id,
       referredId: input.referred_sales_rep_id,

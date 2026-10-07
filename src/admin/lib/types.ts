@@ -5,6 +5,8 @@ export type SalesRep = {
   phone: string | null
   notes: string | null
   is_active: boolean
+  /** The currency the rep is paid in; null pays each currency as it was earned */
+  payout_currency_code: string | null
   created_at: string
 }
 
@@ -17,6 +19,8 @@ export type Referral = {
   level2_rate: number
   starts_at: string
   ends_at: string | null
+  /** Level 2 stops here without anyone ending it; null runs until it is ended */
+  expires_at: string | null
   referrer?: RepSummary
   referred?: RepSummary
 }
@@ -60,7 +64,9 @@ export type Contract = {
   created_at: string
 }
 
-export type PaymentStatus = "paid" | "partial" | "unpaid" | "none"
+export type PaymentStatus = "paid" | "partial" | "unpaid" | "overpaid" | "none"
+
+export type LineStatus = "earned" | "payable" | "reversed" | "adjustment" | "paid"
 
 export type StatementLine = {
   kind: "direct" | "level2" | "reversal" | "adjustment" | "payout"
@@ -68,12 +74,20 @@ export type StatementLine = {
   source_id: string
   date: string
   currency_code: string
+  period: string
   order_id: string | null
   order_display_id: number | null
   client_name: string | null
   base_amount: number | null
   rate: number | null
   amount: number
+  /** What the order was in before conversion to the payout currency */
+  order_currency_code: string | null
+  order_amount: number | null
+  fx_rate: number | null
+  /** What the rep is owed in this currency after the line */
+  balance: number
+  status: LineStatus
   note: string | null
 }
 
@@ -84,20 +98,123 @@ export type CurrencySummary = {
   direct: number
   level2: number
   adjustments: number
+  /** What the month earned */
   total: number
+  /** Payouts made in the month */
   paid: number
+  /** What was owed at the start and at the end of the month */
+  opening: number
+  closing: number
   status: PaymentStatus
 }
 
 export type Statement = {
   period: string
-  sales_rep: Pick<SalesRep, "id" | "name" | "email">
+  approved: boolean
+  approved_through: string | null
+  sales_rep: Pick<SalesRep, "id" | "name" | "email" | "payout_currency_code">
   lines: StatementLine[]
   totals: CurrencySummary[]
+}
+
+export type CurrencyBalance = {
+  currency_code: string
+  earned: number
+  paid: number
+  balance: number
+  approved_earned: number
+  /** Earned after the last approved month, so not payable yet */
+  open_earned: number
+  /** What can be paid now */
+  payable: number
+  /** What was paid beyond approved earnings: an advance or a clawback */
+  to_recover: number
+}
+
+export type RepBalance = {
+  approved_through: string | null
+  balances: CurrencyBalance[]
+  paid_this_year: Record<string, number>
+  /** What the rep's unpaid orders would earn if paid now */
+  pending: { currency_code: string; amount: number; orders: number }[]
+}
+
+export type PeriodStatus = {
+  approved_through: string | null
+  approvals: { period: string; approved_at: string; approved_by: string | null }[]
+  current_period: string
+  closed_unapproved: string[]
+}
+
+export type PaymentRunRow = {
+  sales_rep_id: string
+  sales_rep_name: string
+  sales_rep_email: string
+  currency_code: string
+  payable: number
+  to_recover: number
+  open_earned: number
+  brought_forward: number
+  below_minimum: boolean
+}
+
+export type PaymentRun = PeriodStatus & {
+  minimums: Record<string, number>
+  payout_day: number | null
+  rows: PaymentRunRow[]
+}
+
+export type FxRates = {
+  base_currency_code: string
+  quote_currency_code: string
+  auto_fetch: boolean
+  rates: { rate_date: string; rate: number; source: string }[]
 }
 
 export type ReportRow = CurrencySummary & {
   sales_rep_id: string
   sales_rep_name: string
   sales_rep_email: string
+}
+
+export type ApplicationStatus = "invited" | "applied" | "approved" | "declined" | "canceled"
+
+/** Someone a rep invited: an application once they have applied, until the owner decides. */
+export type Application = {
+  id: string
+  status: ApplicationStatus
+  /** An invite nobody has answered whose link has run out */
+  expired: boolean
+  name: string
+  email: string
+  phone: string | null
+  company: string | null
+  requested_currency_code: string | null
+  /** The recruiter's note to the owner */
+  note: string | null
+  invited_at: string
+  expires_at: string
+  applied_at: string | null
+  terms_accepted_at: string | null
+  decided_at: string | null
+  decision_reason: string | null
+  sales_rep_id: string | null
+  recruiter: { id: string; name: string } | null
+}
+
+export type ApplicationList = {
+  applications: Application[]
+  count: number
+  limit: number
+  offset: number
+  counts: Record<ApplicationStatus, number>
+}
+
+export type ApplicationDetail = {
+  application: Application
+  recruiter: { id: string; name: string; email: string; is_active: boolean }
+  /** What the approval form starts with; months null runs until the owner ends it */
+  defaults: { level2_rate: number; level2_months: number | null }
+  /** Why approving would fail, in words for the owner */
+  blockers: string[]
 }

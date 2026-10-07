@@ -12,6 +12,8 @@ const RepReferral = model
     level2_rate: model.bigNumber(),
     starts_at: model.dateTime(),
     ends_at: model.dateTime().nullable(),
+    /** Level 2 stops earning at this time without anyone ending the referral */
+    expires_at: model.dateTime().nullable(),
     created_by: model.text().nullable(),
     ended_by: model.text().nullable(),
   })

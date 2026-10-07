@@ -13,6 +13,12 @@ const SalesRep = model
     phone: model.text().nullable(),
     is_active: model.boolean().default(true),
     notes: model.text().nullable(),
+    /**
+     * The currency the rep is paid in ("eur" or "huf"). Commission earned in
+     * the other one is converted when it is earned. Null pays each currency as
+     * it was earned, with a balance and a payout per currency.
+     */
+    payout_currency_code: model.text().nullable(),
     /** The auth identity of the rep's sales portal login; null means no portal access */
     auth_identity_id: model.text().nullable(),
     assignments: model.hasMany(() => ClientAssignment, { mappedBy: "sales_rep" }),

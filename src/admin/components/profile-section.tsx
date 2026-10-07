@@ -7,6 +7,7 @@ import {
   Heading,
   Input,
   Label,
+  Select,
   Switch,
   Text,
   Textarea,
@@ -44,6 +45,7 @@ export const ProfileSection = ({ rep }: { rep: SalesRep }) => {
           phone: form.phone || null,
           notes: form.notes || null,
           is_active: form.is_active,
+          payout_currency_code: form.payout_currency_code,
         },
       }),
     onSuccess: () => {
@@ -78,6 +80,14 @@ export const ProfileSection = ({ rep }: { rep: SalesRep }) => {
       </div>
       <Row label="Email" value={rep.email} />
       <Row label="Phone" value={rep.phone || "-"} />
+      <Row
+        label="Paid in"
+        value={
+          rep.payout_currency_code
+            ? rep.payout_currency_code.toUpperCase()
+            : "Each currency as earned"
+        }
+      />
       <Row label="Notes" value={rep.notes || "-"} />
 
       <Drawer open={open} onOpenChange={setOpen}>
@@ -110,6 +120,32 @@ export const ProfileSection = ({ rep }: { rep: SalesRep }) => {
                 value={form.phone ?? ""}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
               />
+            </div>
+            <div className="flex flex-col gap-y-2">
+              <Label>Paid in</Label>
+              <Select
+                value={form.payout_currency_code ?? "as-earned"}
+                onValueChange={(value) =>
+                  setForm({
+                    ...form,
+                    payout_currency_code: value === "as-earned" ? null : value,
+                  })
+                }
+              >
+                <Select.Trigger>
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Item value="as-earned">Each currency as earned</Select.Item>
+                  <Select.Item value="eur">EUR</Select.Item>
+                  <Select.Item value="huf">HUF</Select.Item>
+                </Select.Content>
+              </Select>
+              <Text size="small" className="text-ui-fg-subtle">
+                With one currency, commission earned in the other is converted
+                once, when it is earned, at the ECB rate of that day. What is
+                already earned stays in the currency it was earned in.
+              </Text>
             </div>
             <div className="flex flex-col gap-y-2">
               <Label htmlFor="edit-notes">Notes</Label>

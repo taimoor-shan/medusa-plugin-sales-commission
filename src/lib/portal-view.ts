@@ -1,5 +1,8 @@
+import { LineStatus } from "./balance"
+import { PendingLine } from "./pending"
 import { roundMoney } from "./money"
 import { StatementLine } from "./report"
+import { StatementEntryLine } from "./statement"
 
 /**
  * What a sales rep may see. Every shape here is built field by field from
@@ -19,6 +22,14 @@ export type PortalLine = {
   net_value: number | null
   rate: number | null
   amount: number
+  /** Earnings are "earned" until their month is approved, then "payable" */
+  status: LineStatus
+  /** What the rep is owed in this currency after the line; none for an unpaid order */
+  balance: number | null
+  /** When the order was in another currency than the rep's payout currency */
+  order_currency_code: string | null
+  order_amount: number | null
+  fx_rate: number | null
   note: string | null
 }
 
@@ -37,7 +48,7 @@ const isLevel2 = (line: StatementLine) =>
  * rep and shows neither their clients nor their orders.
  */
 export const portalStatementLines = (
-  lines: StatementLine[],
+  lines: StatementEntryLine[],
   repNames: Map<string, string>
 ): PortalLine[] => {
   const shown: PortalLine[] = []
@@ -52,6 +63,7 @@ export const portalStatementLines = (
         group.net_value = roundMoney((group.net_value ?? 0) + (line.base_amount ?? 0), line.currency_code)
         group.amount = roundMoney(group.amount + line.amount, line.currency_code)
         group.date = new Date(line.date) > new Date(group.date) ? line.date.toISOString() : group.date
+        group.balance = line.balance
         group.reasons.add(reason)
         continue
       }
@@ -66,6 +78,11 @@ export const portalStatementLines = (
         net_value: line.base_amount,
         rate: line.rate,
         amount: line.amount,
+        status: line.status,
+        balance: line.balance,
+        order_currency_code: null,
+        order_amount: null,
+        fx_rate: null,
         note: null,
         reasons: new Set([reason]),
       }
@@ -88,6 +105,11 @@ export const portalStatementLines = (
       net_value: line.base_amount,
       rate: line.rate,
       amount: line.amount,
+      status: line.status,
+      balance: line.balance,
+      order_currency_code: line.fx_rate ? line.order_currency_code : null,
+      order_amount: line.fx_rate ? line.order_amount : null,
+      fx_rate: line.fx_rate,
       note:
         line.kind === "reversal"
           ? (REVERSAL_LABELS[line.note ?? ""] ?? "Order reversed")
@@ -180,4 +202,74 @@ export const portalClients = ({
       totals: [...client.totals].sort((a, b) => a.currency_code.localeCompare(b.currency_code)),
     }))
     .sort((a, b) => a.client_name.localeCompare(b.client_name))
+}
+
+/**
+ * The unpaid orders as a rep sees them: what each would earn, with the same
+ * privacy as a statement. Their own orders are listed one by one; Level 2 is
+ * summed per referred rep and shows neither clients nor orders.
+ */
+export const portalPendingLines = (
+  lines: PendingLine[],
+  repNames: Map<string, string>
+): PortalLine[] => {
+  const shown: PortalLine[] = []
+  const level2 = new Map<string, PortalLine>()
+
+  for (const line of [...lines].sort(
+    (a, b) => a.order_created_at.getTime() - b.order_created_at.getTime()
+  )) {
+    if (line.type === "level2") {
+      const key = [line.source_sales_rep_id, line.settlement_currency_code, line.rate].join("|")
+      const group = level2.get(key)
+      if (group) {
+        group.net_value = roundMoney((group.net_value ?? 0) + line.settlement_base_amount, group.currency_code)
+        group.amount = roundMoney(group.amount + line.settlement_amount, group.currency_code)
+        group.date = line.order_created_at.toISOString()
+        continue
+      }
+      const created: PortalLine = {
+        kind: "level2",
+        date: line.order_created_at.toISOString(),
+        currency_code: line.settlement_currency_code,
+        order_number: null,
+        customer_id: null,
+        client_name: null,
+        referred_rep_name: repNames.get(line.source_sales_rep_id ?? "") ?? "Another rep",
+        net_value: line.settlement_base_amount,
+        rate: line.rate,
+        amount: line.settlement_amount,
+        status: "pending",
+        balance: null,
+        order_currency_code: null,
+        order_amount: null,
+        fx_rate: null,
+        note: null,
+      }
+      level2.set(key, created)
+      shown.push(created)
+      continue
+    }
+
+    shown.push({
+      kind: "commission",
+      date: line.order_created_at.toISOString(),
+      currency_code: line.settlement_currency_code,
+      order_number: line.order_display_id,
+      customer_id: line.customer_id,
+      client_name: line.client_name,
+      referred_rep_name: null,
+      net_value: line.settlement_base_amount,
+      rate: line.rate,
+      amount: line.settlement_amount,
+      status: "pending",
+      balance: null,
+      order_currency_code: line.fx_rate ? line.currency_code : null,
+      order_amount: line.fx_rate ? line.amount : null,
+      fx_rate: line.fx_rate,
+      note: null,
+    })
+  }
+
+  return shown
 }

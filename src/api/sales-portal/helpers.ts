@@ -1,6 +1,6 @@
 import { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MathBN } from "@medusajs/framework/utils"
-import { StatementLine } from "../../lib/report"
+
 
 export const toNumber = (value: unknown): number =>
   MathBN.convert(value as number).toNumber()
@@ -18,7 +18,7 @@ export const clientDisplayName = (customer?: {
 /** Names of the reps behind a statement's Level 2 lines. */
 export const referredRepNames = async (
   container: MedusaContainer,
-  lines: StatementLine[]
+  lines: { source_sales_rep_id: string | null }[]
 ): Promise<Map<string, string>> => {
   const repIds = [
     ...new Set(

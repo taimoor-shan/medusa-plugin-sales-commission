@@ -4,6 +4,7 @@ import {
   Heading,
   Input,
   Label,
+  Select,
   Text,
   Textarea,
   toast,
@@ -15,7 +16,7 @@ import { sdk } from "../lib/client"
 import { errorMessage } from "../lib/format"
 import { SalesRep } from "../lib/types"
 
-const EMPTY = { name: "", email: "", phone: "", notes: "" }
+const EMPTY = { name: "", email: "", phone: "", notes: "", payout: "as-earned" }
 
 export const CreateSalesRepModal = () => {
   const [open, setOpen] = useState(false)
@@ -33,6 +34,7 @@ export const CreateSalesRepModal = () => {
           email: form.email,
           phone: form.phone || null,
           notes: form.notes || null,
+          payout_currency_code: form.payout === "as-earned" ? null : form.payout,
         },
       }),
     onSuccess: ({ sales_rep }) => {
@@ -117,6 +119,26 @@ export const CreateSalesRepModal = () => {
             <div className="flex flex-col gap-y-2">
               <Label htmlFor="rep-phone">Phone (optional)</Label>
               <Input id="rep-phone" {...field("phone")} />
+            </div>
+            <div className="flex flex-col gap-y-2">
+              <Label>Paid in</Label>
+              <Select
+                value={form.payout}
+                onValueChange={(value) => setForm({ ...form, payout: value })}
+              >
+                <Select.Trigger>
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Item value="as-earned">Each currency as earned</Select.Item>
+                  <Select.Item value="eur">EUR</Select.Item>
+                  <Select.Item value="huf">HUF</Select.Item>
+                </Select.Content>
+              </Select>
+              <Text size="small" className="text-ui-fg-subtle">
+                Choose one currency to get a single balance and one payout.
+                Commission in the other currency is converted when it is earned.
+              </Text>
             </div>
             <div className="flex flex-col gap-y-2">
               <Label htmlFor="rep-notes">Notes (optional)</Label>

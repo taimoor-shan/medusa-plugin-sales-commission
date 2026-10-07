@@ -213,6 +213,64 @@ describe("computeCommissionEntries", () => {
     expect(entries.map((e) => e.type)).toEqual(["direct"])
   })
 
+  it("stops Level 2 for orders placed at or after the referral's expiry", () => {
+    const expiring = {
+      ...johnReferredPeter,
+      expires_at: new Date("2026-10-10T10:00:00Z"),
+    }
+
+    const atExpiry = compute({ referrals: [expiring] })
+    const beforeExpiry = compute({
+      referrals: [{ ...expiring, expires_at: new Date("2026-10-10T10:00:01Z") }],
+    })
+
+    expect(atExpiry.map((e) => e.type)).toEqual(["direct"])
+    expect(beforeExpiry.map((e) => e.type)).toEqual(["direct", "level2"])
+  })
+
+  it("pays Level 2 on an order placed before the expiry even when it is paid after", () => {
+    const entries = compute({
+      referrals: [
+        { ...johnReferredPeter, expires_at: new Date("2026-10-20T00:00:00Z") },
+      ],
+      earnedAt: new Date("2026-11-15T09:00:00Z"),
+    })
+
+    expect(entries.map((e) => e.type)).toEqual(["direct", "level2"])
+  })
+
+  it("ends a referral at whichever comes first: ending it or its expiry", () => {
+    const endedFirst = compute({
+      referrals: [
+        {
+          ...johnReferredPeter,
+          ends_at: new Date("2026-10-05T00:00:00Z"),
+          expires_at: new Date("2027-10-01T00:00:00Z"),
+        },
+      ],
+    })
+    const expiredFirst = compute({
+      referrals: [
+        {
+          ...johnReferredPeter,
+          ends_at: new Date("2027-01-01T00:00:00Z"),
+          expires_at: new Date("2026-10-05T00:00:00Z"),
+        },
+      ],
+    })
+
+    expect(endedFirst.map((e) => e.type)).toEqual(["direct"])
+    expect(expiredFirst.map((e) => e.type)).toEqual(["direct"])
+  })
+
+  it("keeps paying Level 2 when the referral has no expiry", () => {
+    const entries = compute({
+      referrals: [{ ...johnReferredPeter, expires_at: null }],
+    })
+
+    expect(entries.map((e) => e.type)).toEqual(["direct", "level2"])
+  })
+
   it("creates nothing when the net value is zero", () => {
     expect(
       compute({ order: { ...order, item_total: 0, item_tax_total: 0 } })

@@ -1,6 +1,7 @@
 import { Text } from "@medusajs/ui"
 import { useQuery } from "@tanstack/react-query"
 import { useParams } from "react-router-dom"
+import { BalanceSection } from "../../../components/balance-section"
 import { ClientsSection } from "../../../components/clients-section"
 import { ContractsSection } from "../../../components/contracts-section"
 import { PortalSection } from "../../../components/portal-section"
@@ -35,7 +36,11 @@ const SalesRepDetailPage = () => {
     <div className="flex flex-col gap-y-3 xl:flex-row xl:items-start xl:gap-x-4">
       <div className="flex w-full flex-col gap-y-3">
         <ProfileSection key={data.sales_rep.id} rep={data.sales_rep} />
-        <StatementSection repId={data.sales_rep.id} />
+        <BalanceSection repId={data.sales_rep.id} />
+        <StatementSection
+          repId={data.sales_rep.id}
+          payoutCurrency={data.sales_rep.payout_currency_code}
+        />
       </div>
       <div className="flex w-full flex-col gap-y-3 xl:max-w-[400px]">
         <ReferralSection

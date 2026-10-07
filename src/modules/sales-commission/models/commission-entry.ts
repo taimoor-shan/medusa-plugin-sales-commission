@@ -21,6 +21,14 @@ const CommissionEntry = model
     base_amount: model.bigNumber(),
     rate: model.bigNumber(),
     amount: model.bigNumber(),
+    /** The currency of the rep's balance; same as `currency_code` without conversion */
+    settlement_currency_code: model.text().nullable(),
+    /** `amount` in the settlement currency, rounded once when earned */
+    settlement_amount: model.bigNumber().nullable(),
+    /** Settlement currency per unit of the order's currency; null without conversion */
+    fx_rate: model.bigNumber().nullable(),
+    fx_rate_date: model.text().nullable(),
+    fx_source: model.text().nullable(),
     payment_id: model.text().nullable(),
     earned_at: model.dateTime(),
     period: model.text(),
