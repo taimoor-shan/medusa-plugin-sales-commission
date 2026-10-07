@@ -30,13 +30,29 @@ jobs:
       BACKEND_REPO: taimoor-shan/infiniytree-backend
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
     steps:
-      - name: Stop early when the backend token is missing
-        if: env.DRY_RUN != 'true'
+      - name: Check the backend token
         env:
           BACKEND_REPO_TOKEN: ${{ secrets.BACKEND_REPO_TOKEN }}
         run: |
           if [ -z "$BACKEND_REPO_TOKEN" ]; then
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "::warning::The BACKEND_REPO_TOKEN secret is not set, so this dry run can't check push access."
+              exit 0
+            fi
             echo "::error::The BACKEND_REPO_TOKEN secret is missing. See the README, Releasing a new version."
+            exit 1
+          fi
+          # The backend is public, so reading it needs no token, but GitHub answers 401 to a token it doesn't accept
+          status="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $BACKEND_REPO_TOKEN" "https://api.github.com/repos/$BACKEND_REPO")"
+          if [ "$status" != "200" ]; then
+            echo "::error::GitHub rejected the BACKEND_REPO_TOKEN secret (HTTP $status): the value is wrong, expired or revoked. Create a new fine-grained token for $BACKEND_REPO with Contents and Pull requests set to Read and write, then store it again (README, Releasing a new version)."
+            exit 1
+          fi
+          # Push access: a dry run from an empty throwaway repo, so nothing is pushed
+          git init -q "$RUNNER_TEMP/token-check"
+          git -C "$RUNNER_TEMP/token-check" -c user.name=ci -c user.email=ci@example.invalid commit -q --allow-empty -m token-check
+          if ! git -C "$RUNNER_TEMP/token-check" push --dry-run "https://x-access-token:${BACKEND_REPO_TOKEN}@github.com/${BACKEND_REPO}.git" HEAD:refs/heads/token-check; then
+            echo "::error::The BACKEND_REPO_TOKEN secret can read $BACKEND_REPO but can't push to it. Set Contents to Read and write on the token (README, Releasing a new version)."
             exit 1
           fi
 

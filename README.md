@@ -82,10 +82,10 @@ The **Release to backend** workflow (`.github/workflows/release-to-backend.yml`)
 **One-time setup.** The workflow needs a token that can push to the backend repo, which the workflow's own token can't.
 
 1. GitHub, Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token. Resource owner `taimoor-shan`, repository access *Only select repositories* with `infiniytree-backend`, permissions *Contents* and *Pull requests* both *Read and write*. Pick an expiry and note it: after that date the workflow fails with an authentication error until the token is replaced.
-2. Store it as a secret of this repo. The command asks for the value and prints nothing:
+2. Store it as a secret of this repo. Run this in your terminal and paste the token when asked (it isn't shown). It first asks GitHub whether the token is accepted and stores it only if so, so a mistyped, truncated or wrong value can't end up in the secret:
 
 ```bash
-gh secret set BACKEND_REPO_TOKEN --repo taimoor-shan/medusa-plugin-sales-commission
+printf 'Paste the token, then Enter: '; read -rs T; echo; if [ "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $T" https://api.github.com/repos/taimoor-shan/infiniytree-backend)" = 200 ]; then printf %s "$T" | gh secret set BACKEND_REPO_TOKEN --repo taimoor-shan/medusa-plugin-sales-commission; else echo "GitHub rejected that token, nothing stored"; fi; unset T
 ```
 
 **Dry run.** Actions, Release to backend, Run workflow (a dry run is the default), or:
@@ -95,6 +95,8 @@ gh workflow run release-to-backend.yml --repo taimoor-shan/medusa-plugin-sales-c
 ```
 
 It builds and vendors, prints the diff and the pull request text and checks that the token can push, but pushes nothing and opens nothing. Run it after the setup and after any change to the workflow.
+
+If a run stops at **Check the backend token**, GitHub is rejecting the stored token: a wrong value was pasted, or it expired or was revoked. Create a new one and store it again as above, then re-run the failed run (`gh run rerun <run-id> --failed`). A re-run uses the secret as it is at that moment, so the tag doesn't need to change.
 
 **Without GitHub Actions.** The local release still works:
 
