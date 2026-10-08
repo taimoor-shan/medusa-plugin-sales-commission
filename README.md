@@ -28,6 +28,7 @@ Spec: the approved *Infinytree Sales Commission System — Proposal*, reworked a
 | Adjustments | Signed, non-zero, reason required, record who made them, only in an open month. Append-only: add a reversing one to undo. Partial refunds and bonuses are adjustments with a `kind` |
 | Recruiting | A rep with portal access invites someone by email. The candidate applies from a personal link; the owner approves or declines. See [Recruiting](#recruiting) |
 | Contracts | PDF, JPEG or PNG up to 10 MB, stored in the database and returned only by an admin-only download route (`file-local` serves "private" uploads from a public folder, so the file module is not used) |
+| Deleting a rep | Only for a rep who was created by mistake or for a test: one with **no money on record** (no commission earned or earned from their clients' orders, adjustments or payouts), **no current clients**, no Level 2 link still running as the referrer, **no recruit's application waiting** for the owner and no unpaid order that would still earn them commission. Anything else is refused with every reason in the message (`400`, code `rep_delete_blocked`): such a rep is deactivated instead (`is_active` false), which keeps all history. A delete ends the rep's portal login, withdraws the invitations they sent and removes what is theirs (their invitations, the application that made them a rep, ended referrals and client assignments, contracts). What their recruits became stays. Rows are soft-deleted, so the email can be used again. The login stays in Medusa, linked to nobody: the next rep with that email takes it over and must set a new password |
 
 ## How a payment reaches the plugin
 
@@ -146,7 +147,8 @@ All routes are under `/admin` and need an admin session or API key.
 | Route | Purpose |
 |---|---|
 | `GET, POST /admin/sales-reps` | List (search `q`, filter `is_active`) and create (with an optional `payout_currency_code`) |
-| `GET, POST /admin/sales-reps/:id` | Rep with their referrer (`referral`, with its `expires_at`) and the reps they referred; update, including `is_active` and the payout currency |
+| `GET, POST, DELETE /admin/sales-reps/:id` | Rep with their referrer (`referral`, with its `expires_at`) and the reps they referred; update, including `is_active` and the payout currency; delete (see the rule above) |
+| `GET /admin/sales-reps/:id/deletion` | Whether the rep can be deleted, and every reason when not: `{ can_delete, blockers: [{ code, count, message }] }`, codes `money`, `clients`, `recruits`, `applications`, `unpaid_orders` |
 | `GET, POST /admin/sales-reps/:id/contracts` | List and upload (JSON, base64) |
 | `GET /admin/sales-reps/:id/contracts/:contract_id/download` | Download a contract |
 | `POST, DELETE /admin/sales-reps/:id/referral` | Set or replace the referrer and Level 2 rate; end it |
@@ -175,7 +177,7 @@ The module's data is also reachable through the query graph: `customer.client_as
 
 ## Admin UI
 
-- **Sales Reps** (sidebar): list with what each rep is owed, create, and a detail page with profile, balance (pending, payable now, not yet payable, paid this year, to recover), monthly statement (running balance, adjustments, payouts, CSV), referral with its end date, clients and contracts.
+- **Sales Reps** (sidebar): list with what each rep is owed, a "Hide inactive" switch (remembered in the browser), create, and a detail page with profile, balance (pending, payable now, not yet payable, paid this year, to recover), monthly statement (running balance, adjustments, payouts, CSV), referral with its end date, clients, contracts and, last, **Delete rep**: enabled for a rep with nothing on record, otherwise disabled with the reasons.
 - **Payment run** (under Sales Reps): approve finished months, see who is owed what, pay one or all in one go (amounts pre-filled, CSV for the bank), plus the euro-forint rates.
 - **Applications** (under Sales Reps): what recruits have applied, and a review screen to approve with the Level 2 terms and the payout currency, upload the signed contract, or decline.
 - **Commission report** (under Sales Reps): all reps for a month, with CSV export.

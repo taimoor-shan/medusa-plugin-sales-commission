@@ -21,15 +21,25 @@ const isSet = (value: unknown) =>
  * belonged to: it only sets `customer_id` to null. A registration that was
  * never finished leaves a login with no link at all. Nobody uses such a login,
  * so it can be taken over. Any link means its owner may still be using it.
+ *
+ * A login linked to a rep that has since been deleted (`linkedRepExists` false)
+ * is linked to nobody: Medusa can't unset the link, so it stays in the metadata.
  */
 export const classifyExistingLogin = (
   appMetadata: Record<string, unknown> | null | undefined,
-  salesRepId: string
+  salesRepId: string,
+  linkedRepExists = true
 ): ExistingLogin => {
-  const links = appMetadata ?? {}
+  const links = { ...(appMetadata ?? {}) }
 
   if (isSet(links.sales_rep_id)) {
-    return links.sales_rep_id === salesRepId ? "linked" : "other_rep"
+    if (links.sales_rep_id === salesRepId) {
+      return "linked"
+    }
+    if (linkedRepExists) {
+      return "other_rep"
+    }
+    delete links.sales_rep_id
   }
   if (isSet(links.user_id)) {
     return "admin"

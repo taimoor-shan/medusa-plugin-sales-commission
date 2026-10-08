@@ -33,6 +33,12 @@ export type PortalGrant = {
   forgot_password_url: string | null
 }
 
+/** Whether a rep can be deleted, and what is in the way when not */
+export type RepDeletionCheck = {
+  can_delete: boolean
+  blockers: { code: string; count: number; message: string }[]
+}
+
 export type SalesRepDetail = {
   sales_rep: SalesRep
   portal: PortalState
@@ -212,7 +218,8 @@ export type ApplicationList = {
 
 export type ApplicationDetail = {
   application: Application
-  recruiter: { id: string; name: string; email: string; is_active: boolean }
+  /** Null when the recruiter was deleted since: only for an application that was decided long ago */
+  recruiter: { id: string; name: string; email: string; is_active: boolean } | null
   /** What the approval form starts with; months null runs until the owner ends it */
   defaults: { level2_rate: number; level2_months: number | null }
   /** Why approving would fail, in words for the owner */

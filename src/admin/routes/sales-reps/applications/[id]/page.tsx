@@ -130,6 +130,8 @@ const ApplicationPage = () => {
   }
 
   const { application, recruiter, defaults, blockers } = data
+  // Only an application decided long ago can have lost its recruiter
+  const recruiterName = recruiter?.name ?? "The recruiter"
   const badge = applicationBadge(application)
   const waiting = application.status === "applied"
   const rateValid = rate !== "" && Number(rate) >= 0 && Number(rate) <= 100
@@ -195,7 +197,7 @@ const ApplicationPage = () => {
           <div className="px-6 py-4">
             <Heading level="h2">Terms</Heading>
             <Text size="small" className="text-ui-fg-subtle">
-              Level 2 is what {recruiter.name} earns on {application.name}'s
+              Level 2 is what {recruiterName} earns on {application.name}'s
               clients' net sales, on top of {application.name}'s own commission.
             </Text>
           </div>
@@ -212,7 +214,7 @@ const ApplicationPage = () => {
 
           <div className="grid grid-cols-1 gap-4 px-6 py-4 md:grid-cols-2">
             <div className="flex flex-col gap-y-2">
-              <Label htmlFor="level2-rate">Level 2 for {recruiter.name} (%)</Label>
+              <Label htmlFor="level2-rate">Level 2 for {recruiterName} (%)</Label>
               <Input
                 id="level2-rate"
                 type="number"
@@ -298,7 +300,7 @@ const ApplicationPage = () => {
 
           <div className="flex flex-col items-start justify-between gap-3 px-6 py-4 md:flex-row md:items-center">
             <Text size="small" className="text-ui-fg-subtle md:max-w-md">
-              Approving creates the rep, links {recruiter.name} as their
+              Approving creates the rep, links {recruiterName} as their
               recruiter from today, and emails them a link to set a password and
               sign in to the sales portal.
             </Text>

@@ -4,6 +4,7 @@ import { InviteStatus, inviteState } from "../lib/invite"
 import { classifyExistingLogin } from "../lib/portal-login"
 import { SALES_COMMISSION_MODULE } from "../modules/sales-commission"
 import SalesCommissionModuleService from "../modules/sales-commission/service"
+import { linkedRepExists } from "./portal-login"
 
 type InviteRecord = {
   id: string
@@ -93,7 +94,11 @@ export const approvalBlockers = async (
       { take: 1 }
     )
   if (login) {
-    const kind = classifyExistingLogin(login.app_metadata, "")
+    const kind = classifyExistingLogin(
+      login.app_metadata,
+      "",
+      await linkedRepExists(service, login.app_metadata, "")
+    )
     if (kind === "in_use" || kind === "other_rep") {
       blockers.push(
         "This email already has a login on the shop that is linked to another account, such as a customer account, so it can't become a sales portal login. Decline and ask the candidate for a different email."

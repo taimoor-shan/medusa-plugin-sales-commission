@@ -23,17 +23,23 @@ export async function GET(
   )
 
   const invite = await service.retrieveRepInvite(req.params.id)
-  const recruiter = await service.retrieveSalesRep(invite.recruiter_sales_rep_id)
+  // A recruiter who was deleted since leaves the record of an old application
+  const [recruiter] = await service.listSalesReps(
+    { id: invite.recruiter_sales_rep_id },
+    { take: 1 }
+  )
   const settings = recruitingSettings(service)
 
   res.json({
     application: adminApplicationView(invite, recruiter),
-    recruiter: {
-      id: recruiter.id,
-      name: recruiter.name,
-      email: recruiter.email,
-      is_active: recruiter.is_active,
-    },
+    recruiter: recruiter
+      ? {
+          id: recruiter.id,
+          name: recruiter.name,
+          email: recruiter.email,
+          is_active: recruiter.is_active,
+        }
+      : null,
     defaults: {
       level2_rate: settings.level2_default_rate,
       level2_months: settings.level2_default_months,

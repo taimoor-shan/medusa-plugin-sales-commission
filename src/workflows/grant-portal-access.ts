@@ -1,4 +1,3 @@
-import { setAuthAppMetadataStep } from "@medusajs/medusa/core-flows"
 import {
   createWorkflow,
   transform,
@@ -6,6 +5,7 @@ import {
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import { ensurePortalAuthIdentityStep } from "./steps/ensure-portal-auth-identity"
+import { linkPortalAuthIdentityStep } from "./steps/link-portal-auth-identity"
 import { setSalesRepAuthIdentityStep } from "./steps/set-sales-rep-auth-identity"
 import { validatePortalAccessTargetStep } from "./steps/validate-portal-access-target"
 
@@ -30,14 +30,12 @@ export const grantPortalAccessWorkflow = createWorkflow(
       }))
     )
 
-    // A login kept from an earlier grant is already linked, and Medusa's step
-    // refuses to set a key that exists
+    // A login kept from an earlier grant is already linked to this rep
     when({ identity }, ({ identity }) => !identity.already_linked).then(() => {
-      setAuthAppMetadataStep(
+      linkPortalAuthIdentityStep(
         transform({ identity, salesRep }, ({ identity, salesRep }) => ({
-          authIdentityId: identity.auth_identity_id,
-          actorType: "sales_rep",
-          value: salesRep.id,
+          auth_identity_id: identity.auth_identity_id,
+          sales_rep_id: salesRep.id,
         }))
       )
     })
