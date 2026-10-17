@@ -12,6 +12,10 @@ export const SalesCommissionEvents = {
   APPLICATION_APPROVED: "sales-commission.application.approved",
   /** The owner declined: tell the candidate and the recruiter */
   APPLICATION_DECLINED: "sales-commission.application.declined",
+  /** A new client followed a rep's client link and was linked: tell the rep and the owner */
+  CLIENT_JOINED: "sales-commission.client.joined",
+  /** A new client followed a rep's link and was not linked, though they should have been: tell the owner */
+  CLIENT_NOT_LINKED: "sales-commission.client.not_linked",
 } as const
 
 /** Language of the emails, as the storefront names it ("en", "de-AT", "hu-HU"); null for the default */
@@ -59,4 +63,29 @@ export type ApplicationDeclinedEvent = {
   email: string
   recruiter: { name: string; email: string }
   locale: Locale
+}
+
+export type ClientJoinedEvent = {
+  claim_id: string
+  customer_id: string
+  client_name: string
+  client_email: string
+  sales_rep_id: string
+  rep_name: string
+  rep_email: string
+  /** Percent the client is credited at */
+  rate: number
+  /** The rep's language, as their portal last showed it */
+  locale: Locale
+}
+
+export type ClientNotLinkedEvent = {
+  claim_id: string
+  customer_id: string
+  client_name: string
+  client_email: string
+  sales_rep_id: string
+  rep_name: string
+  /** Why: the rep has no rate, is inactive, or it is the rep's own account */
+  outcome: "no_rate" | "rep_inactive" | "own_account"
 }

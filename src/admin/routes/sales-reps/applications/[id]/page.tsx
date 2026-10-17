@@ -14,9 +14,11 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ReactNode, useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
+import { ClientRateField } from "../../../../components/client-rate-field"
 import { DeclineApplicationDrawer } from "../../../../components/decline-application-drawer"
 import { Loading } from "../../../../components/loading"
 import { sdk } from "../../../../lib/client"
+import { clientRateError, parseClientRate } from "../../../../lib/client-rate"
 import { readAsBase64 } from "../../../../lib/download"
 import {
   applicationBadge,
@@ -51,6 +53,7 @@ const ApplicationPage = () => {
   const [rate, setRate] = useState("")
   const [months, setMonths] = useState("none")
   const [currency, setCurrency] = useState("as_earned")
+  const [clientRate, setClientRate] = useState("")
   const [contract, setContract] = useState<File | null>(null)
   const [declining, setDeclining] = useState(false)
 
@@ -81,6 +84,7 @@ const ApplicationPage = () => {
             level2_rate: Number(rate),
             level2_months: months === "none" ? null : Number(months),
             payout_currency_code: currency === "as_earned" ? null : currency,
+            client_rate: parseClientRate(clientRate),
             contract: contract
               ? {
                   file_name: contract.name,
@@ -264,6 +268,11 @@ const ApplicationPage = () => {
                 </Select.Content>
               </Select>
             </div>
+            <ClientRateField
+              id="client-rate"
+              value={clientRate}
+              onChange={setClientRate}
+            />
             <div className="flex flex-col gap-y-2">
               <Label>Contract (optional)</Label>
               <div className="flex items-center gap-x-2">
@@ -315,7 +324,11 @@ const ApplicationPage = () => {
               </Button>
               <Button
                 size="small"
-                disabled={!rateValid || blockers.length > 0}
+                disabled={
+                  !rateValid ||
+                  !!clientRateError(clientRate) ||
+                  blockers.length > 0
+                }
                 isLoading={approve.isPending}
                 onClick={() => approve.mutate()}
               >

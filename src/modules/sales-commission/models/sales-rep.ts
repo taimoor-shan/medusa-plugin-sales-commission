@@ -21,6 +21,15 @@ const SalesRep = model
     payout_currency_code: model.text().nullable(),
     /** The auth identity of the rep's sales portal login; null means no portal access */
     auth_identity_id: model.text().nullable(),
+    /** The code in the rep's client link (`?ref=CODE`); null until one is made */
+    client_link_code: model.text().nullable(),
+    /**
+     * Percent a new client who joins through the rep's link is credited at.
+     * Null switches the link off: it stays shareable, but nobody is linked.
+     */
+    default_client_rate: model.bigNumber().nullable(),
+    /** The language of the emails the rep gets, as the portal last showed it */
+    locale: model.text().nullable(),
     assignments: model.hasMany(() => ClientAssignment, { mappedBy: "sales_rep" }),
     contracts: model.hasMany(() => SalesRepContract, { mappedBy: "sales_rep" }),
     commission_entries: model.hasMany(() => CommissionEntry, {
@@ -37,6 +46,11 @@ const SalesRep = model
       on: ["auth_identity_id"],
       unique: true,
       where: "auth_identity_id IS NOT NULL AND deleted_at IS NULL",
+    },
+    {
+      on: ["client_link_code"],
+      unique: true,
+      where: "client_link_code IS NOT NULL AND deleted_at IS NULL",
     },
   ])
 

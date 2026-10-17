@@ -4,6 +4,7 @@ import CommissionAdjustment from "./models/commission-adjustment"
 import CommissionEntry from "./models/commission-entry"
 import CommissionPayout from "./models/commission-payout"
 import FxRate from "./models/fx-rate"
+import LinkClaim from "./models/link-claim"
 import PeriodApproval from "./models/period-approval"
 import RepInvite from "./models/rep-invite"
 import RepReferral from "./models/rep-referral"
@@ -29,6 +30,8 @@ export type SalesCommissionOptions = {
   level2_default_rate?: number
   /** Months Level 2 lasts when the form is left as it is; 0 means until the owner ends it. Default 24 */
   level2_default_months?: number
+  /** The storefront's address (https://infinytree.com): client links are built on it. Without it a rep's link is shown as the bare code */
+  storefront_url?: string
 }
 
 class SalesCommissionModuleService extends MedusaService({
@@ -42,6 +45,7 @@ class SalesCommissionModuleService extends MedusaService({
   PeriodApproval,
   FxRate,
   RepInvite,
+  LinkClaim,
 }) {
   protected readonly options_: SalesCommissionOptions & { timezone: string }
 

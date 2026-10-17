@@ -13,6 +13,10 @@ export type AssignClientWorkflowInput = {
   sales_rep_id: string
   commission_rate: number
   actor_id?: string | null
+  /** "link" for a new client who followed a rep's client link; the owner's own assignments are "admin" */
+  source?: "admin" | "link"
+  /** The code of the link followed, with `source` "link" */
+  link_code?: string | null
 }
 
 /**
@@ -43,6 +47,8 @@ export const assignClientWorkflow = createWorkflow(
         commission_rate: input.commission_rate,
         starts_at: now,
         created_by: input.actor_id ?? null,
+        source: input.source ?? "admin",
+        link_code: input.link_code ?? null,
       }))
     )
 

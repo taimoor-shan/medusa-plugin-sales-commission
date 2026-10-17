@@ -2,7 +2,7 @@
 
 Sales commission for the Infinytree shop (Medusa v2, pinned to **2.18.0**).
 
-Every B2B client is permanently assigned to a salesperson at a per-client rate. Each paid order earns that salesperson a commission. A salesperson who brought in another salesperson also earns a Level 2 share on top. Salespeople invite recruits themselves and the owner approves each one. The owner approves finished months, pays what is owed in one payment run, and every rep has one running balance that carries over from month to month.
+Every B2B client is permanently assigned to a salesperson at a per-client rate. Each paid order earns that salesperson a commission. A salesperson who brought in another salesperson also earns a Level 2 share on top. Each salesperson has a personal **client link**: a new client who signs up through it, or buys through it, is linked to them with no work for the owner. Salespeople invite recruits themselves and the owner approves each one. The owner approves finished months, pays what is owed in one payment run, and every rep has one running balance that carries over from month to month.
 
 Spec: the approved *Infinytree Sales Commission System — Proposal*, reworked after a review of how affiliate and commission systems run in practice (balance per payee, payment run, locked exchange rates, proportional refunds, invite links).
 
@@ -27,6 +27,8 @@ Spec: the approved *Infinytree Sales Commission System — Proposal*, reworked a
 | Partial refunds | The refunded share of what the order captured is taken back from every entry in proportion, direct and Level 2, with an adjustment in the **current month** (a commission already paid is netted against the next payout). Each refund adds only the difference to what earlier ones took, so repeating it changes nothing. If the order is later canceled or refunded in full, the void gives back what the partial refunds took first |
 | Adjustments | Signed, non-zero, reason required, record who made them, only in an open month. Append-only: add a reversing one to undo. Partial refunds and bonuses are adjustments with a `kind` |
 | Recruiting | A rep with portal access invites someone by email. The candidate applies from a personal link; the owner approves or declines. See [Recruiting](#recruiting) |
+| Client link | Every rep has a random 8-character code (no I, L, O, 0 or 1). The link is the shop's address with `?ref=CODE` on any page: the home page, a product, the sign-up page. A **new account** created after following it is linked to the rep at the rep's **standard client rate** (`default_client_rate`), from the start of that day in Budapest, like any other assignment: orders placed before it earn nothing, and an order placed later the same day does. Rate and rep can be changed afterwards for that client like any assignment. See [Client link](#client-link) |
+| Who a link can't claim | Only a *new account*. Not an existing customer (only the owner assigns those); not a person who already ordered or already has a rep under **any** account with their email (a rep is never taken from another); not the rep's own account; nobody while the rep is deactivated or has no standard rate (the owner is told). A client is answered **once**: the first answer stands, so a second link can't take them over |
 | Contracts | PDF, JPEG or PNG up to 10 MB, stored in the database and returned only by an admin-only download route (`file-local` serves "private" uploads from a public folder, so the file module is not used) |
 | Deleting a rep | Only for a rep who was created by mistake or for a test: one with **no money on record** (no commission earned or earned from their clients' orders, adjustments or payouts), **no current clients**, no Level 2 link still running as the referrer, **no recruit's application waiting** for the owner and no unpaid order that would still earn them commission. Anything else is refused with every reason in the message (`400`, code `rep_delete_blocked`): such a rep is deactivated instead (`is_active` false), which keeps all history. A delete ends the rep's portal login, withdraws the invitations they sent and removes what is theirs (their invitations, the application that made them a rep, ended referrals and client assignments, contracts). What their recruits became stays. Rows are soft-deleted, so the email can be used again. The login stays in Medusa, linked to nobody: the next rep with that email takes it over and must set a new password |
 
@@ -68,6 +70,7 @@ plugins: [
     options: {
       timezone: "Europe/Budapest",              // default; decides which month a payment counts in
       portal_url: process.env.SALES_PORTAL_URL, // where reps sign in, e.g. https://shop.example/sales-portal
+      storefront_url: process.env.STOREFRONT_PUBLIC_URL, // the shop's address, for reps' client links
     },
   },
 ],
@@ -79,6 +82,7 @@ All options are optional:
 |---|---|---|
 | `timezone` | `Europe/Budapest` | Which month a payment counts in; when a day starts |
 | `portal_url` | – | Where reps sign in, without a country code. Password and invite links are built from it |
+| `storefront_url` | – | The shop's public address, without a country code or a path. A rep's client link is built from it: `<storefront_url>/?ref=CODE`. Without it the owner sees the code but no link to copy |
 | `fx_auto_fetch` | `true` | Fetch the ECB's euro-forint rate on working days. `false` leaves rates to be entered by hand |
 | `minimum_payout` | none | Smallest amount worth paying, per lowercase currency code, e.g. `{ eur: 50, huf: 20000 }`. Smaller payable amounts roll over to the next payment run |
 | `payout_day` | – | The day of the month (1 to 28) the owner usually pays; reps see it as "next run" |
@@ -146,14 +150,15 @@ All routes are under `/admin` and need an admin session or API key.
 
 | Route | Purpose |
 |---|---|
-| `GET, POST /admin/sales-reps` | List (search `q`, filter `is_active`) and create (with an optional `payout_currency_code`) |
+| `GET, POST /admin/sales-reps` | List (search `q`, filter `is_active`) and create (with an optional `payout_currency_code` and `default_client_rate`, the percent a client from the rep's link is credited at; empty keeps the link off) |
 | `GET, POST, DELETE /admin/sales-reps/:id` | Rep with their referrer (`referral`, with its `expires_at`) and the reps they referred; update, including `is_active` and the payout currency; delete (see the rule above) |
 | `GET /admin/sales-reps/:id/deletion` | Whether the rep can be deleted, and every reason when not: `{ can_delete, blockers: [{ code, count, message }] }`, codes `money`, `clients`, `recruits`, `applications`, `unpaid_orders` |
 | `GET, POST /admin/sales-reps/:id/contracts` | List and upload (JSON, base64) |
 | `GET /admin/sales-reps/:id/contracts/:contract_id/download` | Download a contract |
 | `POST, DELETE /admin/sales-reps/:id/referral` | Set or replace the referrer and Level 2 rate; end it |
 | `POST, DELETE /admin/sales-reps/:id/portal-access` | Give or end portal access |
-| `GET /admin/sales-reps/:id/clients` | The rep's clients, current and past |
+| `GET /admin/sales-reps/:id/clients` | The rep's clients, current and past (each assignment says whether the owner made it or it came through the rep's link) |
+| `GET, POST /admin/sales-reps/:id/client-link` | The rep's client link: code, address, whether it is on and why not, the standard rate and the latest 25 sign-ups with what became of each (a rep from before client links gets their code the first time it is looked at); `POST` makes a new code, and the old link stops working at once |
 | `GET, POST, DELETE /admin/customers/:id/sales-rep-assignment` | Current assignment and history; assign, move or change the rate; end |
 | `GET, POST /admin/sales-reps/:id/adjustments` | List and add an adjustment (open months only) |
 | `GET, POST /admin/sales-reps/:id/payouts` | List and record a payout; `bonus_reason` records an overpayment as a bonus |
@@ -168,7 +173,7 @@ All routes are under `/admin` and need an admin session or API key.
 | `GET, POST /admin/sales-commission/fx-rates` | The latest euro-forint rates; add one for a day that has none |
 | `GET /admin/sales-commission/applications?status=` | Applications waiting for the owner (or `approved`, `declined`, `invited`, `canceled`, `all`), with counts per status |
 | `GET /admin/sales-commission/applications/:id` | One application, the terms the approval form starts with, and anything that would stop an approval |
-| `POST /admin/sales-commission/applications/:id/approve` | Approve: creates the rep, links the recruiter, gives portal access, emails a link to set a password. All or nothing |
+| `POST /admin/sales-commission/applications/:id/approve` | Approve (optionally with a `client_rate`): creates the rep, links the recruiter, gives portal access, emails a link to set a password. All or nothing |
 | `POST /admin/sales-commission/applications/:id/decline` | Decline, with a reason only the owner sees |
 
 `period` defaults to the current month. CSV is RFC 4180 with CRLF line endings and a UTF-8 BOM so Excel shows accents correctly. Numbers use a dot as the decimal separator, so in Hungarian Excel use Data → From Text and pick "." as the decimal separator. Text starting with `= + - @` is prefixed with `'` so a client name can't run as a formula.
@@ -181,7 +186,8 @@ The module's data is also reachable through the query graph: `customer.client_as
 - **Payment run** (under Sales Reps): approve finished months, see who is owed what, pay one or all in one go (amounts pre-filled, CSV for the bank), plus the euro-forint rates.
 - **Applications** (under Sales Reps): what recruits have applied, and a review screen to approve with the Level 2 terms and the payout currency, upload the signed contract, or decline.
 - **Commission report** (under Sales Reps): all reps for a month, with CSV export.
-- **Sales rep widget** on the customer page: assign, change or end, with history.
+- **Client link** on a rep's page: the link to copy, on or off with the reason, a new link on demand, and the latest sign-ups with what became of each (linked, or not linked and why). The standard client rate is set when creating the rep, when approving an application, and in Edit.
+- **Sales rep widget** on the customer page: assign, change or end, with history; says when the client came through the rep's link.
 
 The admin UI is in English; the backend's admin has no translations configured.
 
@@ -213,6 +219,58 @@ The plugin emits these so the shop can send the emails; the backend subscribers 
 
 `locale` is the language the recruiter's portal was in ("en", "de-AT", "de-DE", "hu-HU"), so everything about one invitation reaches the people in that language. The errors of the invite and application flow carry a stable `code` (see `src/lib/recruiting-errors.ts`) that the storefront turns into a sentence in the visitor's language.
 
+## Client link
+
+A rep's job is to bring clients in, so the owner shouldn't have to assign each one by hand. Each rep has a personal link; a new client who comes through it is linked to the rep, and every paid order after that earns the commission.
+
+```
+rep sends   https://shop/?ref=K7M2QX9P        any page works: the home page, a product, the sign-up page
+      │
+the storefront remembers the code in a cookie (the first link wins)
+      │
+the visitor creates an account: on the sign-up page, or at checkout (a business must; a private buyer may)
+      │      the storefront puts the code in the new customer's metadata (`sales_rep_ref`)
+      ▼
+customer.created ──▶ claimClientLink ──▶ linked:      assignment at the rep's standard rate (source "link")
+                                    └──▶ not linked:  a claim says why; the owner is told when it matters
+```
+
+The plugin never sees the cookie. The storefront's only job is to put the code in the metadata of the account it creates; everything else works from that data, so the nightly job can finish any whose `customer.created` event was lost.
+
+**What can happen** (every answer is kept as a `link_claim` row, so "why wasn't my client credited?" has an answer):
+
+| Outcome | When | What happens |
+|---|---|---|
+| `credited` | A new account, an active rep with a standard rate | Assignment created at the rep's rate from the start of the day, `source: "link"`. The rep is emailed |
+| `unknown_code` | No rep has the code: mistyped, or the owner made a new link | Nothing. Nobody is told |
+| `rep_inactive` | The rep is deactivated | Not linked. The owner is told |
+| `no_rate` | The rep has no standard rate yet | Not linked. The owner is told and can assign the client by hand |
+| `own_account` | The account's email is the rep's own | Not linked. The owner is told |
+| `existing_client` | The person ordered before, or already has a rep, under any account with that email | Not linked. Nobody is told. A client is never taken from the rep they have |
+
+**Edge cases**
+
+- **Once only.** `link_claim.customer_id` is unique and the first answer stands. The same event delivered twice, the job and the subscriber both running, or a second link followed later change nothing.
+- **Crash safety.** A crash between making the assignment and writing the claim is repaired on the next run: the claim adopts the assignment instead of deciding again (when the customer would now look like an existing client).
+- **No backdating.** The assignment starts at the start of the day in Budapest, like every assignment. Orders placed before the client joined earn nothing. If a visitor orders as a guest first and signs up afterwards, they already ordered, so they are not linked.
+- **Guests.** Only an *account* is linked. A private buyer who checks out as a guest (the storefront's account checkbox is optional) is not, since there is no account to carry the code. A business buyer must create an account at checkout, so it is.
+- **A new link.** Making a new code ends the old one at once. Clients who joined through it stay linked; whoever follows the old link later is `unknown_code`.
+- **What a visitor sends** is trimmed, upper-cased, and stripped of spaces and hyphens, and must be 6 to 12 letters and digits. Anything else is dropped before it reaches a lookup or a cookie.
+- **Level 2** follows the usual rules: the rep's referrer earns on these clients' orders as on any other.
+- **Deleting a rep** with clients is refused, as for any rep with current clients.
+- The code in a link is not a secret (the rep shares it); the public lookup shows only the rep's name, and answers the same 404 for a code nobody has and for a rep who is deactivated.
+
+**Routes.** `GET /sales-links/:code` is public and answers `{ link: { rep_name } }` or `404` with code `link_invalid`, never cached; the storefront uses it to say who invited the visitor. `GET /sales-portal/client-link` and `GET, POST /admin/sales-reps/:id/client-link` are described above.
+
+### Events
+
+| Event | Sent when | Data |
+|---|---|---|
+| `sales-commission.client.joined` | A client was linked to a rep | `claim_id`, `customer_id`, `client_name`, `client_email`, `sales_rep_id`, `rep_name`, `rep_email`, `rate`, `locale` (the rep's language) |
+| `sales-commission.client.not_linked` | A client followed a rep's link and was not linked, and the owner should know: `no_rate`, `rep_inactive`, `own_account` | `claim_id`, `customer_id`, `client_name`, `client_email`, `sales_rep_id`, `rep_name`, `outcome` |
+
+The events carry the client's name and email, so nothing should log them in full.
+
 ## Sales portal
 
 Reps sign in with Medusa's own auth as the `sales_rep` actor type. The plugin adds no login or register routes of its own; the only public routes are the candidate's invite page above.
@@ -237,6 +295,7 @@ Reps sign in with Medusa's own auth as the `sales_rep` actor type. The plugin ad
 | `GET /sales-portal/clients/:customer_id/orders` | a client's paid orders: number, date, net value, currency, rate, commission, status (paged) |
 | `GET /sales-portal/statements` | every month with activity, newest first, with totals (paged) |
 | `GET /sales-portal/payouts` | date, month, amount, currency, reference |
+| `GET /sales-portal/client-link` | the rep's client link: code, whether it is on, the standard rate, and the clients who came through it with how far each has got (`registered`, `ordered`, `paid`). The first call makes the code; `?locale=` records the language the rep's emails come in |
 | `GET, POST /sales-portal/recruits` | the rep's invitations and recruits with their status and Level 2; send an invitation |
 | `POST /sales-portal/recruits/:id/resend`, `DELETE /sales-portal/recruits/:id` | send an unanswered invitation again with a new link; withdraw it |
 

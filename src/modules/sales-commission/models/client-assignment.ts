@@ -14,6 +14,10 @@ const ClientAssignment = model
     ends_at: model.dateTime().nullable(),
     created_by: model.text().nullable(),
     ended_by: model.text().nullable(),
+    /** Who made it: the owner, or a new client who followed the rep's client link */
+    source: model.enum(["admin", "link"]).default("admin"),
+    /** The code of the link the client followed, when `source` is "link" */
+    link_code: model.text().nullable(),
     sales_rep: model.belongsTo(() => SalesRep, { mappedBy: "assignments" }),
   })
   .indexes([

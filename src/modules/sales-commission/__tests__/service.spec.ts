@@ -5,6 +5,7 @@ import CommissionAdjustment from "../models/commission-adjustment"
 import CommissionEntry from "../models/commission-entry"
 import CommissionPayout from "../models/commission-payout"
 import FxRate from "../models/fx-rate"
+import LinkClaim from "../models/link-claim"
 import PeriodApproval from "../models/period-approval"
 import RepInvite from "../models/rep-invite"
 import RepReferral from "../models/rep-referral"
@@ -44,6 +45,7 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
     PeriodApproval,
     FxRate,
     RepInvite,
+    LinkClaim,
   ],
   resolve: "./src/modules/sales-commission",
   testSuite: ({ service }) => {
@@ -163,6 +165,103 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
         await invite()
 
         await expect(invite({ email: "eva@example.com" })).resolves.toBeDefined()
+      })
+    })
+
+    describe("a client link", () => {
+      const claim = (overrides: Record<string, unknown> = {}) => ({
+        customer_id: "cus_1",
+        code: "K7M2QXP9",
+        sales_rep_id: "srep_peter",
+        outcome: "credited" as const,
+        client_name: "Green Office Kft.",
+        client_email: "office@green.example",
+        ...overrides,
+      })
+
+      it("gives each rep their own code, and reps without one don't clash", async () => {
+        const first = await createRep("peter@example.com")
+        const second = await createRep("anna@example.com")
+        await service.updateSalesReps({ id: first.id, client_link_code: "K7M2QXP9" })
+
+        await expect(
+          service.updateSalesReps({ id: second.id, client_link_code: "K7M2QXP9" })
+        ).rejects.toThrow()
+
+        // A rep who has no code yet is no clash
+        await expect(createRep("gabor@example.com")).resolves.toBeDefined()
+        await expect(createRep("eva@example.com")).resolves.toBeDefined()
+      })
+
+      it("frees the code of a deleted rep", async () => {
+        const first = await createRep("peter@example.com")
+        await service.updateSalesReps({ id: first.id, client_link_code: "K7M2QXP9" })
+        await service.softDeleteSalesReps(first.id)
+
+        const second = await createRep("anna@example.com")
+        await expect(
+          service.updateSalesReps({ id: second.id, client_link_code: "K7M2QXP9" })
+        ).resolves.toBeDefined()
+      })
+
+      it("keeps the standard client rate with its decimals, and none as none", async () => {
+        const rep = await service.createSalesReps({
+          name: "Peter Nagy",
+          email: "peter@example.com",
+          default_client_rate: 7.5,
+          locale: "hu-HU",
+        })
+        const stored = await service.retrieveSalesRep(rep.id)
+
+        expect(Number(stored.default_client_rate)).toBe(7.5)
+        expect(stored.locale).toBe("hu-HU")
+        expect((await createRep("anna@example.com")).default_client_rate).toBeNull()
+      })
+
+      it("records who made an assignment, the owner unless said otherwise", async () => {
+        const rep = await createRep("peter@example.com")
+        const byOwner = await service.createClientAssignments({
+          sales_rep_id: rep.id,
+          customer_id: "cus_1",
+          commission_rate: 10,
+          starts_at: new Date(),
+        })
+        const byLink = await service.createClientAssignments({
+          sales_rep_id: rep.id,
+          customer_id: "cus_2",
+          commission_rate: 10,
+          starts_at: new Date(),
+          source: "link",
+          link_code: "K7M2QXP9",
+        })
+
+        expect(byOwner.source).toBe("admin")
+        expect(byOwner.link_code).toBeNull()
+        expect(byLink.source).toBe("link")
+        expect(byLink.link_code).toBe("K7M2QXP9")
+      })
+
+      it("answers for a client once, so one account is never linked twice", async () => {
+        await service.createLinkClaims(claim())
+
+        await expect(
+          service.createLinkClaims(claim({ code: "ABCD2345", sales_rep_id: "srep_anna" }))
+        ).rejects.toThrow()
+        await expect(
+          service.createLinkClaims(claim({ customer_id: "cus_2" }))
+        ).resolves.toBeDefined()
+      })
+
+      it("keeps a claim for a code that no rep has, with nobody behind it", async () => {
+        const created = await service.createLinkClaims(
+          claim({ outcome: "unknown_code", sales_rep_id: null })
+        )
+
+        expect(created.sales_rep_id).toBeNull()
+        expect(created.assignment_id).toBeNull()
+        await expect(
+          service.createLinkClaims(claim({ customer_id: "cus_9", outcome: "nonsense" }))
+        ).rejects.toThrow()
       })
     })
 

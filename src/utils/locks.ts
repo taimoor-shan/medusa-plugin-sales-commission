@@ -19,3 +19,7 @@ export const withLock = async <T>(
 
 /** What orders are locked by while their commission changes. */
 export const orderLockKey = (orderId: string) => `sales-commission:order:${orderId}`
+
+/** What a customer is locked by while a client link is applied to them. */
+export const customerLockKey = (customerId: string) =>
+  `sales-commission:customer:${customerId}`

@@ -7,6 +7,10 @@ export type SalesRep = {
   is_active: boolean
   /** The currency the rep is paid in; null pays each currency as it was earned */
   payout_currency_code: string | null
+  /** The code in the rep's client link; null until one is made */
+  client_link_code?: string | null
+  /** Percent a client who joins through the rep's link is credited at; null keeps the link off */
+  default_client_rate?: number | null
   created_at: string
 }
 
@@ -52,6 +56,8 @@ export type Assignment = {
   commission_rate: number
   starts_at: string
   ends_at: string | null
+  /** The owner made it, or the client followed the rep's client link */
+  source?: "admin" | "link"
   sales_rep?: RepSummary
   customer?: {
     id: string
@@ -224,4 +230,29 @@ export type ApplicationDetail = {
   defaults: { level2_rate: number; level2_months: number | null }
   /** Why approving would fail, in words for the owner */
   blockers: string[]
+}
+
+export type ClientLinkOutcome =
+  | "credited"
+  | "unknown_code"
+  | "rep_inactive"
+  | "no_rate"
+  | "own_account"
+  | "existing_client"
+
+/** A rep's client link as the owner sees it */
+export type AdminClientLink = {
+  code: string
+  link: string | null
+  /** Whether the link links clients right now */
+  active: boolean
+  reason: "no_rate" | "rep_inactive" | null
+  rate: number | null
+  claims: {
+    id: string
+    created_at: string
+    outcome: ClientLinkOutcome
+    client_name: string
+    client_email: string
+  }[]
 }

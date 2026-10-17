@@ -24,6 +24,8 @@ export type ApproveRepApplicationWorkflowInput = {
   /** Months Level 2 lasts from today; null until the owner ends it */
   level2_months: number | null
   payout_currency_code?: string | null
+  /** Percent clients who join through the new rep's link are credited at */
+  client_rate?: number | null
   /** The signed contract, uploaded with the approval */
   contract?: {
     file_name: string
@@ -63,6 +65,9 @@ export const approveRepApplicationWorkflow = createWorkflow(
           phone: invite.applicant_phone,
           notes: `${company}Recruited by ${recruiter.name} through an invitation.`,
           payout_currency_code: input.payout_currency_code ?? null,
+          default_client_rate: input.client_rate ?? null,
+          // The language they applied in is the one their emails come in
+          locale: invite.locale ?? null,
         }
       })
     )
