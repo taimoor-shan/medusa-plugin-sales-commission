@@ -6,6 +6,8 @@ export const SALES_REP_FIELDS = [
   "notes",
   "is_active",
   "payout_currency_code",
+  "client_link_code",
+  "default_client_rate",
   "created_at",
   "updated_at",
 ]

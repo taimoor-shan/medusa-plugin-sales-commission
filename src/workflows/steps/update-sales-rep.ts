@@ -11,6 +11,7 @@ export type UpdateSalesRepStepInput = {
   notes?: string | null
   is_active?: boolean
   payout_currency_code?: string | null
+  default_client_rate?: number | null
 }
 
 export const updateSalesRepStep = createStep(
@@ -52,6 +53,7 @@ export const updateSalesRepStep = createStep(
       notes: previous.notes,
       is_active: previous.is_active,
       payout_currency_code: previous.payout_currency_code,
+      default_client_rate: previous.default_client_rate,
     })
   }
 )

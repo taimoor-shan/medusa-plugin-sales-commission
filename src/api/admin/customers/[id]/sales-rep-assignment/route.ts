@@ -15,6 +15,8 @@ const ASSIGNMENT_FIELDS = [
   "ends_at",
   "created_by",
   "ended_by",
+  "source",
+  "link_code",
   "created_at",
   "sales_rep.id",
   "sales_rep.name",

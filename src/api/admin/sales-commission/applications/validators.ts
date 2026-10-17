@@ -22,6 +22,8 @@ export const AdminApproveApplication = z.object({
   /** Months Level 2 lasts from today; null or left out means until the owner ends it */
   level2_months: z.number().int().min(1).max(120).nullish(),
   payout_currency_code: payoutCurrency.nullish(),
+  /** Percent clients who join through the new rep's link are credited at; left out switches the link off until the owner sets one */
+  client_rate: z.number().min(0).max(100).nullish(),
   contract: z
     .object({
       file_name: z.string().trim().min(1).max(255),

@@ -14,9 +14,11 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ReactNode, useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
+import { ClientRateField } from "../../../../components/client-rate-field"
 import { DeclineApplicationDrawer } from "../../../../components/decline-application-drawer"
 import { Loading } from "../../../../components/loading"
 import { sdk } from "../../../../lib/client"
+import { clientRateError, parseClientRate } from "../../../../lib/client-rate"
 import { readAsBase64 } from "../../../../lib/download"
 import {
   applicationBadge,
@@ -51,6 +53,7 @@ const ApplicationPage = () => {
   const [rate, setRate] = useState("")
   const [months, setMonths] = useState("none")
   const [currency, setCurrency] = useState("as_earned")
+  const [clientRate, setClientRate] = useState("")
   const [contract, setContract] = useState<File | null>(null)
   const [declining, setDeclining] = useState(false)
 
@@ -81,6 +84,7 @@ const ApplicationPage = () => {
             level2_rate: Number(rate),
             level2_months: months === "none" ? null : Number(months),
             payout_currency_code: currency === "as_earned" ? null : currency,
+            client_rate: parseClientRate(clientRate),
             contract: contract
               ? {
                   file_name: contract.name,
@@ -130,6 +134,8 @@ const ApplicationPage = () => {
   }
 
   const { application, recruiter, defaults, blockers } = data
+  // Only an application decided long ago can have lost its recruiter
+  const recruiterName = recruiter?.name ?? "The recruiter"
   const badge = applicationBadge(application)
   const waiting = application.status === "applied"
   const rateValid = rate !== "" && Number(rate) >= 0 && Number(rate) <= 100
@@ -195,7 +201,7 @@ const ApplicationPage = () => {
           <div className="px-6 py-4">
             <Heading level="h2">Terms</Heading>
             <Text size="small" className="text-ui-fg-subtle">
-              Level 2 is what {recruiter.name} earns on {application.name}'s
+              Level 2 is what {recruiterName} earns on {application.name}'s
               clients' net sales, on top of {application.name}'s own commission.
             </Text>
           </div>
@@ -212,7 +218,7 @@ const ApplicationPage = () => {
 
           <div className="grid grid-cols-1 gap-4 px-6 py-4 md:grid-cols-2">
             <div className="flex flex-col gap-y-2">
-              <Label htmlFor="level2-rate">Level 2 for {recruiter.name} (%)</Label>
+              <Label htmlFor="level2-rate">Level 2 for {recruiterName} (%)</Label>
               <Input
                 id="level2-rate"
                 type="number"
@@ -262,6 +268,11 @@ const ApplicationPage = () => {
                 </Select.Content>
               </Select>
             </div>
+            <ClientRateField
+              id="client-rate"
+              value={clientRate}
+              onChange={setClientRate}
+            />
             <div className="flex flex-col gap-y-2">
               <Label>Contract (optional)</Label>
               <div className="flex items-center gap-x-2">
@@ -298,7 +309,7 @@ const ApplicationPage = () => {
 
           <div className="flex flex-col items-start justify-between gap-3 px-6 py-4 md:flex-row md:items-center">
             <Text size="small" className="text-ui-fg-subtle md:max-w-md">
-              Approving creates the rep, links {recruiter.name} as their
+              Approving creates the rep, links {recruiterName} as their
               recruiter from today, and emails them a link to set a password and
               sign in to the sales portal.
             </Text>
@@ -313,7 +324,11 @@ const ApplicationPage = () => {
               </Button>
               <Button
                 size="small"
-                disabled={!rateValid || blockers.length > 0}
+                disabled={
+                  !rateValid ||
+                  !!clientRateError(clientRate) ||
+                  blockers.length > 0
+                }
                 isLoading={approve.isPending}
                 onClick={() => approve.mutate()}
               >

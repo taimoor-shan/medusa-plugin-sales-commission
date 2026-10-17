@@ -21,12 +21,16 @@ const payoutCurrency = z
   .transform((code) => code.toLowerCase())
   .pipe(z.enum(["eur", "huf"]))
 
+/** Percent a client who joins through the rep's link is credited at; null switches the link off */
+const clientRate = z.number().min(0).max(100)
+
 export const AdminCreateSalesRep = z.object({
   name: z.string().trim().min(1),
   email,
   phone: z.string().trim().nullish(),
   notes: z.string().nullish(),
   payout_currency_code: payoutCurrency.nullish(),
+  default_client_rate: clientRate.nullish(),
 })
 export type AdminCreateSalesRepType = z.infer<typeof AdminCreateSalesRep>
 
@@ -37,6 +41,7 @@ export const AdminUpdateSalesRep = z.object({
   notes: z.string().nullish(),
   is_active: z.boolean().optional(),
   payout_currency_code: payoutCurrency.nullish(),
+  default_client_rate: clientRate.nullish(),
 })
 export type AdminUpdateSalesRepType = z.infer<typeof AdminUpdateSalesRep>
 

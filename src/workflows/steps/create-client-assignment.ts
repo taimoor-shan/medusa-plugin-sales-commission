@@ -8,6 +8,8 @@ export type CreateClientAssignmentStepInput = {
   commission_rate: number
   starts_at: Date
   created_by?: string | null
+  source?: "admin" | "link"
+  link_code?: string | null
 }
 
 export const createClientAssignmentStep = createStep(
@@ -19,6 +21,8 @@ export const createClientAssignmentStep = createStep(
     const assignment = await service.createClientAssignments({
       ...input,
       created_by: input.created_by ?? null,
+      source: input.source ?? "admin",
+      link_code: input.link_code ?? null,
     })
 
     return new StepResponse(assignment, assignment.id)

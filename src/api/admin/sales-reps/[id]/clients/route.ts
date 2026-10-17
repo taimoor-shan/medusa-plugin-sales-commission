@@ -19,6 +19,7 @@ export async function GET(
       "commission_rate",
       "starts_at",
       "ends_at",
+      "source",
       "customer.id",
       "customer.email",
       "customer.company_name",

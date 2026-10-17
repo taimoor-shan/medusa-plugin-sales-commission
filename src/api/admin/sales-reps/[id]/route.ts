@@ -6,6 +6,7 @@ import {
   ContainerRegistrationKeys,
   MedusaError,
 } from "@medusajs/framework/utils"
+import { deleteSalesRepWorkflow } from "../../../../workflows/delete-sales-rep"
 import { updateSalesRepWorkflow } from "../../../../workflows/update-sales-rep"
 import { SALES_REP_FIELDS } from "../query-config"
 import { AdminUpdateSalesRepType } from "../validators"
@@ -98,4 +99,22 @@ export async function POST(
   })
 
   res.json({ sales_rep: result })
+}
+
+/**
+ * Deletes a rep who has no money on record and nothing still running. A rep
+ * with commission, adjustments or payouts, current clients or recruits, or
+ * recruits waiting for a decision, is refused (400, `rep_delete_blocked`) with
+ * every reason in the message: deactivate such a rep instead. See
+ * `GET /admin/sales-reps/:id/deletion` for the check on its own.
+ */
+export async function DELETE(
+  req: AuthenticatedMedusaRequest,
+  res: MedusaResponse
+) {
+  await deleteSalesRepWorkflow(req.scope).run({
+    input: { id: req.params.id, deleted_by: req.auth_context.actor_id },
+  })
+
+  res.json({ id: req.params.id, object: "sales_rep", deleted: true })
 }

@@ -16,8 +16,10 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { sdk } from "../lib/client"
+import { clientRateError, parseClientRate } from "../lib/client-rate"
 import { errorMessage } from "../lib/format"
 import { SalesRep } from "../lib/types"
+import { ClientRateField } from "./client-rate-field"
 
 const Row = ({ label, value }: { label: string; value: string }) => (
   <div className="grid grid-cols-2 items-start px-6 py-4">
@@ -33,6 +35,7 @@ const Row = ({ label, value }: { label: string; value: string }) => (
 export const ProfileSection = ({ rep }: { rep: SalesRep }) => {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(rep)
+  const [clientRate, setClientRate] = useState(String(rep.default_client_rate ?? ""))
   const queryClient = useQueryClient()
 
   const update = useMutation({
@@ -46,6 +49,7 @@ export const ProfileSection = ({ rep }: { rep: SalesRep }) => {
           notes: form.notes || null,
           is_active: form.is_active,
           payout_currency_code: form.payout_currency_code,
+          default_client_rate: parseClientRate(clientRate),
         },
       }),
     onSuccess: () => {
@@ -71,6 +75,7 @@ export const ProfileSection = ({ rep }: { rep: SalesRep }) => {
           variant="secondary"
           onClick={() => {
             setForm(rep)
+            setClientRate(String(rep.default_client_rate ?? ""))
             setOpen(true)
           }}
         >
@@ -86,6 +91,14 @@ export const ProfileSection = ({ rep }: { rep: SalesRep }) => {
           rep.payout_currency_code
             ? rep.payout_currency_code.toUpperCase()
             : "Each currency as earned"
+        }
+      />
+      <Row
+        label="New clients"
+        value={
+          rep.default_client_rate === null || rep.default_client_rate === undefined
+            ? "Client link off: no standard rate"
+            : `${rep.default_client_rate}% for clients who join through their link`
         }
       />
       <Row label="Notes" value={rep.notes || "-"} />
@@ -147,6 +160,11 @@ export const ProfileSection = ({ rep }: { rep: SalesRep }) => {
                 already earned stays in the currency it was earned in.
               </Text>
             </div>
+            <ClientRateField
+              id="edit-client-rate"
+              value={clientRate}
+              onChange={setClientRate}
+            />
             <div className="flex flex-col gap-y-2">
               <Label htmlFor="edit-notes">Notes</Label>
               <Textarea
@@ -182,6 +200,7 @@ export const ProfileSection = ({ rep }: { rep: SalesRep }) => {
               size="small"
               onClick={() => update.mutate()}
               isLoading={update.isPending}
+              disabled={!!clientRateError(clientRate)}
             >
               Save
             </Button>

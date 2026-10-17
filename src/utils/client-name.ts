@@ -16,3 +16,11 @@ export const orderClientName = (order: {
   order.customer?.email ||
   order.email ||
   ""
+
+/** The same for a customer record: company name, else the person's name, else the email. */
+export const customerClientName = (customer: {
+  email?: string | null
+  company_name?: string | null
+  first_name?: string | null
+  last_name?: string | null
+}): string => orderClientName({ customer })

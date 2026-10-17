@@ -32,6 +32,30 @@ describe("classifyExistingLogin", () => {
     })
   })
 
+  describe("a login linked to a rep that was deleted", () => {
+    it("is linked to nobody, so it can be taken over", () => {
+      expect(classifyExistingLogin({ sales_rep_id: "srep_2" }, REP, false)).toBe("unclaimed")
+      expect(
+        classifyExistingLogin({ customer_id: null, sales_rep_id: "srep_2" }, REP, false)
+      ).toBe("unclaimed")
+    })
+
+    it("is still refused when it is linked to something else too", () => {
+      expect(
+        classifyExistingLogin({ customer_id: "cus_1", sales_rep_id: "srep_2" }, REP, false)
+      ).toBe("in_use")
+    })
+
+    it("keeps recognising the rep's own login and an admin's", () => {
+      expect(classifyExistingLogin({ sales_rep_id: REP }, REP, false)).toBe("linked")
+      expect(classifyExistingLogin({ user_id: "user_1", sales_rep_id: "srep_2" }, REP, false)).toBe("admin")
+    })
+
+    it("leaves a login linked to a rep that still exists alone", () => {
+      expect(classifyExistingLogin({ sales_rep_id: "srep_2" }, REP, true)).toBe("other_rep")
+    })
+  })
+
   describe("a login that is already trusted is reused", () => {
     it("reuses the rep's own login", () => {
       expect(classifyExistingLogin({ sales_rep_id: REP }, REP)).toBe("linked")

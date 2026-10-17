@@ -13,10 +13,19 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { sdk } from "../lib/client"
+import { clientRateError, parseClientRate } from "../lib/client-rate"
 import { errorMessage } from "../lib/format"
 import { SalesRep } from "../lib/types"
+import { ClientRateField } from "./client-rate-field"
 
-const EMPTY = { name: "", email: "", phone: "", notes: "", payout: "as-earned" }
+const EMPTY = {
+  name: "",
+  email: "",
+  phone: "",
+  notes: "",
+  payout: "as-earned",
+  client_rate: "",
+}
 
 export const CreateSalesRepModal = () => {
   const [open, setOpen] = useState(false)
@@ -35,6 +44,7 @@ export const CreateSalesRepModal = () => {
           phone: form.phone || null,
           notes: form.notes || null,
           payout_currency_code: form.payout === "as-earned" ? null : form.payout,
+          default_client_rate: parseClientRate(form.client_rate),
         },
       }),
     onSuccess: ({ sales_rep }) => {
@@ -51,6 +61,8 @@ export const CreateSalesRepModal = () => {
     const next: Partial<typeof EMPTY> = {}
     if (!form.name.trim()) next.name = "Name is required"
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) next.email = "Enter a valid email"
+    const rateError = clientRateError(form.client_rate)
+    if (rateError) next.client_rate = rateError
     setErrors(next)
     if (!Object.keys(next).length) {
       create.mutate()
@@ -140,6 +152,11 @@ export const CreateSalesRepModal = () => {
                 Commission in the other currency is converted when it is earned.
               </Text>
             </div>
+            <ClientRateField
+              id="rep-client-rate"
+              value={form.client_rate}
+              onChange={(client_rate) => setForm({ ...form, client_rate })}
+            />
             <div className="flex flex-col gap-y-2">
               <Label htmlFor="rep-notes">Notes (optional)</Label>
               <Textarea id="rep-notes" {...field("notes")} />

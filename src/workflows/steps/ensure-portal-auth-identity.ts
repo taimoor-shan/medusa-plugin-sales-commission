@@ -2,6 +2,9 @@ import { randomBytes } from "crypto"
 import { MedusaError, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import { classifyExistingLogin } from "../../lib/portal-login"
+import { SALES_COMMISSION_MODULE } from "../../modules/sales-commission"
+import SalesCommissionModuleService from "../../modules/sales-commission/service"
+import { linkedRepExists } from "../../utils/portal-login"
 
 const PROVIDER = "emailpass"
 
@@ -36,7 +39,14 @@ export const ensurePortalAuthIdentityStep = createStep(
       { take: 1 }
     )
     if (existing) {
-      const kind = classifyExistingLogin(existing.app_metadata, sales_rep_id)
+      const service: SalesCommissionModuleService = container.resolve(
+        SALES_COMMISSION_MODULE
+      )
+      const kind = classifyExistingLogin(
+        existing.app_metadata,
+        sales_rep_id,
+        await linkedRepExists(service, existing.app_metadata, sales_rep_id)
+      )
       if (kind === "other_rep") {
         throw new MedusaError(
           MedusaError.Types.INVALID_DATA,

@@ -50,6 +50,7 @@ export const ClientsSection = ({ repId }: { repId: string }) => {
                     <Text size="small" leading="compact" className="text-ui-fg-subtle">
                       {assignment.commission_rate}% since{" "}
                       {formatDate(assignment.starts_at)}
+                      {assignment.source === "link" ? " · came through their link" : ""}
                     </Text>
                   </div>
                   <TriangleRightMini className="text-ui-fg-muted rtl:rotate-180" />

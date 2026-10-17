@@ -2,8 +2,10 @@ import { Text } from "@medusajs/ui"
 import { useQuery } from "@tanstack/react-query"
 import { useParams } from "react-router-dom"
 import { BalanceSection } from "../../../components/balance-section"
+import { ClientLinkSection } from "../../../components/client-link-section"
 import { ClientsSection } from "../../../components/clients-section"
 import { ContractsSection } from "../../../components/contracts-section"
+import { DeleteSection } from "../../../components/delete-section"
 import { PortalSection } from "../../../components/portal-section"
 import { ProfileSection } from "../../../components/profile-section"
 import { ReferralSection } from "../../../components/referral-section"
@@ -49,8 +51,10 @@ const SalesRepDetailPage = () => {
           referredReps={data.referred_reps}
         />
         <PortalSection rep={data.sales_rep} portal={data.portal} />
+        <ClientLinkSection rep={data.sales_rep} />
         <ClientsSection repId={data.sales_rep.id} />
         <ContractsSection repId={data.sales_rep.id} />
+        <DeleteSection rep={data.sales_rep} />
       </div>
     </div>
   )

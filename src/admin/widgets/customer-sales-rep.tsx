@@ -133,6 +133,11 @@ const CustomerSalesRepWidget = ({
               {current.commission_rate}% commission since{" "}
               {formatDate(current.starts_at)}
             </Text>
+            {current.source === "link" && (
+              <Text size="small" leading="compact" className="text-ui-fg-subtle">
+                Joined through their client link
+              </Text>
+            )}
             <div>
               <Button
                 size="small"
