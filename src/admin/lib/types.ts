@@ -256,3 +256,21 @@ export type AdminClientLink = {
     client_email: string
   }[]
 }
+
+/** Why a rep's business card is not public, in the order the owner would ask */
+export type CardReason = "off" | "rep_inactive" | "no_address"
+
+/** A rep's business card as the owner sees it */
+export type AdminCard = {
+  enabled: boolean
+  /** The card's address: the page is `<shop>/team/<slug>` */
+  slug: string | null
+  /** The line under the name on the card, like `Sales Europe` */
+  region: string | null
+  whatsapp: boolean
+  /** The page's address on the shop; null without an address, or while the shop's address isn't configured */
+  url: string | null
+  /** Whether anyone can open the card right now */
+  live: boolean
+  reason: CardReason | null
+}

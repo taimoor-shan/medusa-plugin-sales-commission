@@ -2,6 +2,7 @@ import { Text } from "@medusajs/ui"
 import { useQuery } from "@tanstack/react-query"
 import { useParams } from "react-router-dom"
 import { BalanceSection } from "../../../components/balance-section"
+import { CardSection } from "../../../components/card-section"
 import { ClientLinkSection } from "../../../components/client-link-section"
 import { ClientsSection } from "../../../components/clients-section"
 import { ContractsSection } from "../../../components/contracts-section"
@@ -52,6 +53,7 @@ const SalesRepDetailPage = () => {
         />
         <PortalSection rep={data.sales_rep} portal={data.portal} />
         <ClientLinkSection rep={data.sales_rep} />
+        <CardSection rep={data.sales_rep} />
         <ClientsSection repId={data.sales_rep.id} />
         <ContractsSection repId={data.sales_rep.id} />
         <DeleteSection rep={data.sales_rep} />

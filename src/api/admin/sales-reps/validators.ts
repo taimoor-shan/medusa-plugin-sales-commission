@@ -45,6 +45,21 @@ export const AdminUpdateSalesRep = z.object({
 })
 export type AdminUpdateSalesRepType = z.infer<typeof AdminUpdateSalesRep>
 
+/**
+ * What the owner can change on a rep's business card. Only the size of the
+ * address and the region is guarded here; the module checks the address and
+ * the phone with a reason the admin can show.
+ */
+export const AdminUpdateSalesRepCard = z.object({
+  enabled: z.boolean().optional(),
+  slug: z.string().trim().max(200).nullish(),
+  region: z.string().trim().max(120).nullish(),
+  whatsapp: z.boolean().optional(),
+})
+export type AdminUpdateSalesRepCardType = z.infer<
+  typeof AdminUpdateSalesRepCard
+>
+
 export const AdminUploadSalesRepContract = z.object({
   file_name: z.string().trim().min(1).max(255),
   mime_type: z.string(),
