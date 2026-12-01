@@ -30,6 +30,23 @@ const SalesRep = model
     default_client_rate: model.bigNumber().nullable(),
     /** The language of the emails the rep gets, as the portal last showed it */
     locale: model.text().nullable(),
+    /**
+     * Whether the rep's business card is public: the page a printed QR code
+     * opens, `<shop>/team/<card_slug>`. Starts off, so nobody's contact details
+     * go public until the owner switches the card on.
+     */
+    card_enabled: model.boolean().default(false),
+    /**
+     * The card's address (`pirmin-troger`): lowercase letters, digits and
+     * single hyphens, 3 to 60 characters (`normalizeCardSlug`). The rep keeps it
+     * while the card is off, so a printed code can never open someone else's
+     * card; a deleted rep gives it up.
+     */
+    card_slug: model.text().nullable(),
+    /** The line under the name on the card (`Sales Europe`, `Tirol, Österreich`) */
+    card_region: model.text().nullable(),
+    /** Whether the card offers WhatsApp next to the call button */
+    card_whatsapp: model.boolean().default(true),
     assignments: model.hasMany(() => ClientAssignment, { mappedBy: "sales_rep" }),
     contracts: model.hasMany(() => SalesRepContract, { mappedBy: "sales_rep" }),
     commission_entries: model.hasMany(() => CommissionEntry, {
@@ -51,6 +68,11 @@ const SalesRep = model
       on: ["client_link_code"],
       unique: true,
       where: "client_link_code IS NOT NULL AND deleted_at IS NULL",
+    },
+    {
+      on: ["card_slug"],
+      unique: true,
+      where: "card_slug IS NOT NULL AND deleted_at IS NULL",
     },
   ])
 

@@ -32,6 +32,7 @@ import {
   AdminGetSalesRepsParams,
   AdminSetRepReferral,
   AdminUpdateSalesRep,
+  AdminUpdateSalesRepCard,
   AdminUploadSalesRepContract,
 } from "./admin/sales-reps/validators"
 
@@ -56,6 +57,11 @@ export default defineMiddlewares({
       matcher: "/admin/sales-reps/:id",
       method: "POST",
       middlewares: [validateAndTransformBody(AdminUpdateSalesRep)],
+    },
+    {
+      matcher: "/admin/sales-reps/:id/card",
+      method: "POST",
+      middlewares: [validateAndTransformBody(AdminUpdateSalesRepCard)],
     },
     {
       matcher: "/admin/sales-reps/:id/contracts",

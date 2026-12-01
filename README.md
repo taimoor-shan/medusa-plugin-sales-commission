@@ -2,7 +2,7 @@
 
 Sales commission for the Infinytree shop (Medusa v2, pinned to **2.18.0**).
 
-Every B2B client is permanently assigned to a salesperson at a per-client rate. Each paid order earns that salesperson a commission. A salesperson who brought in another salesperson also earns a Level 2 share on top. Each salesperson has a personal **client link**: a new client who signs up through it, or buys through it, is linked to them with no work for the owner. Salespeople invite recruits themselves and the owner approves each one. The owner approves finished months, pays what is owed in one payment run, and every rep has one running balance that carries over from month to month.
+Every B2B client is permanently assigned to a salesperson at a per-client rate. Each paid order earns that salesperson a commission. A salesperson who brought in another salesperson also earns a Level 2 share on top. Each salesperson has a personal **client link**: a new client who signs up through it, or buys through it, is linked to them with no work for the owner. Each can also have a public **business card**, the page a printed QR code opens, which the owner switches on in the admin. Salespeople invite recruits themselves and the owner approves each one. The owner approves finished months, pays what is owed in one payment run, and every rep has one running balance that carries over from month to month.
 
 Spec: the approved *Infinytree Sales Commission System — Proposal*, reworked after a review of how affiliate and commission systems run in practice (balance per payee, payment run, locked exchange rates, proportional refunds, invite links).
 
@@ -29,6 +29,7 @@ Spec: the approved *Infinytree Sales Commission System — Proposal*, reworked a
 | Recruiting | A rep with portal access invites someone by email. The candidate applies from a personal link; the owner approves or declines. See [Recruiting](#recruiting) |
 | Client link | Every rep has a random 8-character code (no I, L, O, 0 or 1). The link is the shop's address with `?ref=CODE` on any page: the home page, a product, the sign-up page. A **new account** created after following it is linked to the rep at the rep's **standard client rate** (`default_client_rate`), from the start of that day in Budapest, like any other assignment: orders placed before it earn nothing, and an order placed later the same day does. Rate and rep can be changed afterwards for that client like any assignment. See [Client link](#client-link) |
 | Who a link can't claim | Only a *new account*. Not an existing customer (only the owner assigns those); not a person who already ordered or already has a rep under **any** account with their email (a rep is never taken from another); not the rep's own account; nobody while the rep is deactivated or has no standard rate (the owner is told). A client is answered **once**: the first answer stands, so a second link can't take them over |
+| Business card | A rep can have a public page at `<shop>/team/<address>` behind a printed QR code: their name, email and phone, a region line, and buttons to call, email, save the contact and write on WhatsApp. It starts **off**; the owner switches it on in the admin and chooses the address. It is public only while it is on, the rep is active and it has an address. An address belongs to one rep until that rep is deleted, and switching a card on needs the rep's phone written with a country code. Only five fields ever leave the backend. See [Business cards](#business-cards) |
 | Contracts | PDF, JPEG or PNG up to 10 MB, stored in the database and returned only by an admin-only download route (`file-local` serves "private" uploads from a public folder, so the file module is not used) |
 | Deleting a rep | Only for a rep who was created by mistake or for a test: one with **no money on record** (no commission earned or earned from their clients' orders, adjustments or payouts), **no current clients**, no Level 2 link still running as the referrer, **no recruit's application waiting** for the owner and no unpaid order that would still earn them commission. Anything else is refused with every reason in the message (`400`, code `rep_delete_blocked`): such a rep is deactivated instead (`is_active` false), which keeps all history. A delete ends the rep's portal login, withdraws the invitations they sent and removes what is theirs (their invitations, the application that made them a rep, ended referrals and client assignments, contracts). What their recruits became stays. Rows are soft-deleted, so the email can be used again. The login stays in Medusa, linked to nobody: the next rep with that email takes it over and must set a new password |
 
@@ -70,7 +71,7 @@ plugins: [
     options: {
       timezone: "Europe/Budapest",              // default; decides which month a payment counts in
       portal_url: process.env.SALES_PORTAL_URL, // where reps sign in, e.g. https://shop.example/sales-portal
-      storefront_url: process.env.STOREFRONT_PUBLIC_URL, // the shop's address, for reps' client links
+      storefront_url: process.env.STOREFRONT_PUBLIC_URL, // the shop's address, for reps' client links and business cards
     },
   },
 ],
@@ -82,7 +83,7 @@ All options are optional:
 |---|---|---|
 | `timezone` | `Europe/Budapest` | Which month a payment counts in; when a day starts |
 | `portal_url` | – | Where reps sign in, without a country code. Password and invite links are built from it |
-| `storefront_url` | – | The shop's public address, without a country code or a path. A rep's client link is built from it: `<storefront_url>/?ref=CODE`. Without it the owner sees the code but no link to copy |
+| `storefront_url` | – | The shop's public address, without a country code or a path. A rep's client link is built from it: `<storefront_url>/?ref=CODE`, and so is the address of a rep's business card: `<storefront_url>/team/<address>`. Without it the owner sees the code or the address but no link to copy |
 | `fx_auto_fetch` | `true` | Fetch the ECB's euro-forint rate on working days. `false` leaves rates to be entered by hand |
 | `minimum_payout` | none | Smallest amount worth paying, per lowercase currency code, e.g. `{ eur: 50, huf: 20000 }`. Smaller payable amounts roll over to the next payment run |
 | `payout_day` | – | The day of the month (1 to 28) the owner usually pays; reps see it as "next run" |
@@ -159,6 +160,7 @@ All routes are under `/admin` and need an admin session or API key.
 | `POST, DELETE /admin/sales-reps/:id/portal-access` | Give or end portal access |
 | `GET /admin/sales-reps/:id/clients` | The rep's clients, current and past (each assignment says whether the owner made it or it came through the rep's link) |
 | `GET, POST /admin/sales-reps/:id/client-link` | The rep's client link: code, address, whether it is on and why not, the standard rate and the latest 25 sign-ups with what became of each (a rep from before client links gets their code the first time it is looked at); `POST` makes a new code, and the old link stops working at once |
+| `GET, POST /admin/sales-reps/:id/card` | The rep's business card: `{ card: { enabled, slug, region, whatsapp, url, live, reason } }`, where `url` is its address on the shop (needs `storefront_url`), `live` says whether anyone can open it and `reason` why not (`off`, `rep_inactive`, `no_address`). `POST` changes any of `enabled`, `slug`, `region`, `whatsapp` (what is left out stays as it is) and answers with the card. Refusals carry the codes in [Business cards](#business-cards) |
 | `GET, POST, DELETE /admin/customers/:id/sales-rep-assignment` | Current assignment and history; assign, move or change the rate; end |
 | `GET, POST /admin/sales-reps/:id/adjustments` | List and add an adjustment (open months only) |
 | `GET, POST /admin/sales-reps/:id/payouts` | List and record a payout; `bonus_reason` records an overpayment as a bonus |
@@ -187,6 +189,7 @@ The module's data is also reachable through the query graph: `customer.client_as
 - **Applications** (under Sales Reps): what recruits have applied, and a review screen to approve with the Level 2 terms and the payout currency, upload the signed contract, or decline.
 - **Commission report** (under Sales Reps): all reps for a month, with CSV export.
 - **Client link** on a rep's page: the link to copy, on or off with the reason, a new link on demand, and the latest sign-ups with what became of each (linked, or not linked and why). The standard client rate is set when creating the rep, when approving an application, and in Edit.
+- **Business card** on a rep's page: on or off (it starts off) with the reason when nobody can open it, the address to open and copy, the region and the WhatsApp switch. Edit suggests an address from the rep's name (`anna-maria-mueller`), checks it as it is typed and warns that changing the address of a card that is on breaks every printed QR code.
 - **Sales rep widget** on the customer page: assign, change or end, with history; says when the client came through the rep's link.
 
 The admin UI is in English; the backend's admin has no translations configured.
@@ -270,6 +273,42 @@ The plugin never sees the cookie. The storefront's only job is to put the code i
 | `sales-commission.client.not_linked` | A client followed a rep's link and was not linked, and the owner should know: `no_rate`, `rep_inactive`, `own_account` | `claim_id`, `customer_id`, `client_name`, `client_email`, `sales_rep_id`, `rep_name`, `outcome` |
 
 The events carry the client's name and email, so nothing should log them in full.
+
+## Business cards
+
+A rep's **business card** is a page on the shop that a printed QR code opens, like `https://shop/team/pirmin-troger`, with buttons to call, email, save the contact and write on WhatsApp. The owner switches it on and chooses its address in the **Business card** box on the rep's page; the shop's `/team` page lists every card that is on.
+
+```
+owner: rep's page ▶ Business card ▶ Edit      switch on, address, region, WhatsApp
+                                    │
+shop  /team/<address>  ──▶  GET /sales-cards/<address>     asked at every visit, never cached
+shop  /team            ──▶  GET /sales-cards
+```
+
+**What a card shows.** Anyone who has the address sees the rep's name, email and phone, the region (the line under the name, as the owner typed it, like `Tirol, Österreich`) and whether WhatsApp is offered. Nothing else about the rep leaves the backend: the answer is built from those five fields by name, so a note or a payout currency added to a rep later can't reach it. Name, email and phone are the rep's own details (changed in Edit at the top of their page); the card adds only its region, its address and the WhatsApp switch.
+
+**When it is public.** When all three hold: the switch is on, the rep is active, and the card has an address. A card starts off, so nobody's details go public before the owner says so. Deactivating a rep takes their card down and reactivating brings it back as it was. A card that isn't public answers exactly like an address nobody has.
+
+**The address** is lowercase letters, numbers and single hyphens, 3 to 60 characters (`pirmin-troger`); capitals and surrounding spaces are tidied when it is saved. A dot or a slash is refused, so the shop can't mistake it for a file or another route. Each address belongs to one rep, even while their card is off or the rep is deactivated, so a printed code can never open someone else's card; deleting the rep frees it. Changing the address of a card that is on stops every printed code and shared link to the old one, and the admin says so before it is saved.
+
+**The phone** is what the call and WhatsApp buttons are built from, so to switch a card on, a rep who has a phone needs it written with a country code: `+43 664 8241498` or `0043 664 8241498` (spaces, brackets and dashes are ignored; after that it must be `+` and 8 to 15 digits). `0664 8241498` is refused, because a visitor abroad couldn't dial it. The check can't tell a right number from a wrong one of the right length. A card that is already on isn't checked again, and switching off is never refused. A rep with no phone can still have a card, which then has no phone to build the call and WhatsApp buttons from.
+
+**Refusals** are `400` with a message the admin shows and one of these codes:
+
+| Code | When |
+|---|---|
+| `address_invalid` | The address isn't one, or there is none when switching on |
+| `address_taken` | Another rep has the address |
+| `phone_not_international` | Switching on a card for a rep whose phone has no country code |
+
+**Public routes.** Like `GET /sales-links/:code` they sit outside `/store`, so they need no API key and allow no browser origin: the shop asks for them from its server, at `MEDUSA_BACKEND_URL`, never from the visitor's browser. Both always answer `200` with `Cache-Control: no-store`, so a card the owner switches off is gone at the next visit. "No card" is data, not an error: a wrong address, a card that is off and a deactivated rep all give the same `null`, so nothing is learned by guessing, and the shop can tell "no such card" from "the backend could not be asked".
+
+| Route | Answer |
+|---|---|
+| `GET /sales-cards/:slug` | `{ card: { name, email, phone, region, whatsapp } }`, or `{ card: null }` |
+| `GET /sales-cards` | `{ cards: [{ slug, name, region }] }`: every card that is public, by name from A to Z, and by address when two reps share a name |
+
+**Release.** This change adds a migration: four columns and one unique index on `sales_rep` (`card_enabled`, `card_slug`, `card_region`, `card_whatsapp`). Run `db:migrate` when deploying it. The new code reads those columns, so they must be in place before it takes traffic; the migration only adds, so the version still running keeps working while it runs.
 
 ## Sales portal
 

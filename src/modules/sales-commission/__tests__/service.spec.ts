@@ -1,4 +1,15 @@
 import { moduleIntegrationTestRunner } from "@medusajs/test-utils"
+import { asValue } from "@medusajs/framework/awilix"
+import { MedusaContainer } from "@medusajs/framework/types"
+import { createMedusaContainer } from "@medusajs/framework/utils"
+import {
+  applyCardUpdate,
+  findLiveCard,
+  listLiveCards,
+  loadAdminCard,
+  restoreCard,
+} from "../../../utils/business-cards"
+import { updateSalesRepCardWorkflow } from "../../../workflows/update-sales-rep-card"
 import { SALES_COMMISSION_MODULE } from ".."
 import ClientAssignment from "../models/client-assignment"
 import CommissionAdjustment from "../models/commission-adjustment"
@@ -51,6 +62,20 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
   testSuite: ({ service }) => {
     const createRep = (email: string) =>
       service.createSalesReps({ name: "Peter Nagy", email })
+
+    /** A rep with a live business card, unless the overrides say otherwise */
+    const cardRep = (overrides: Record<string, unknown> = {}) =>
+      service.createSalesReps({
+        name: "Pirmin Troger",
+        email: "pirmin@example.com",
+        phone: "+3445089402",
+        notes: "private note",
+        payout_currency_code: "eur",
+        card_enabled: true,
+        card_slug: "pirmin-troger",
+        card_region: "Sales Europe",
+        ...overrides,
+      })
 
     it("defaults commission months to Budapest time", () => {
       expect(service.getOptions().timezone).toBe("Europe/Budapest")
@@ -262,6 +287,456 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
         await expect(
           service.createLinkClaims(claim({ customer_id: "cus_9", outcome: "nonsense" }))
         ).rejects.toThrow()
+      })
+    })
+
+    describe("business card columns", () => {
+      it("starts off, with no address or region, and WhatsApp on", async () => {
+        const rep = await createRep("peter@example.com")
+        const stored = await service.retrieveSalesRep(rep.id)
+
+        expect(stored.card_enabled).toBe(false)
+        expect(stored.card_slug).toBeNull()
+        expect(stored.card_region).toBeNull()
+        expect(stored.card_whatsapp).toBe(true)
+      })
+
+      it("keeps what the admin sets", async () => {
+        const rep = await service.createSalesReps({
+          name: "Pirmin Troger",
+          email: "pirmin@example.com",
+          card_enabled: true,
+          card_slug: "pirmin-troger",
+          card_region: "Sales Europe",
+          card_whatsapp: false,
+        })
+        const stored = await service.retrieveSalesRep(rep.id)
+
+        expect(stored.card_enabled).toBe(true)
+        expect(stored.card_slug).toBe("pirmin-troger")
+        expect(stored.card_region).toBe("Sales Europe")
+        expect(stored.card_whatsapp).toBe(false)
+      })
+
+      it("gives each address to one rep, and reps without one don't clash", async () => {
+        const first = await createRep("peter@example.com")
+        const second = await createRep("anna@example.com")
+        await service.updateSalesReps({ id: first.id, card_slug: "peter-nagy" })
+
+        await expect(
+          service.updateSalesReps({ id: second.id, card_slug: "peter-nagy" })
+        ).rejects.toThrow()
+
+        // A rep who has no address yet is no clash
+        await expect(createRep("gabor@example.com")).resolves.toBeDefined()
+        await expect(createRep("eva@example.com")).resolves.toBeDefined()
+      })
+
+      it("keeps the address of a card that is switched off, so a printed code is never handed on", async () => {
+        const first = await createRep("peter@example.com")
+        const second = await createRep("anna@example.com")
+        await service.updateSalesReps({
+          id: first.id,
+          card_slug: "peter-nagy",
+          card_enabled: false,
+        })
+
+        await expect(
+          service.updateSalesReps({ id: second.id, card_slug: "peter-nagy" })
+        ).rejects.toThrow()
+      })
+
+      it("frees the address of a deleted rep", async () => {
+        const first = await createRep("peter@example.com")
+        await service.updateSalesReps({ id: first.id, card_slug: "peter-nagy" })
+        await service.softDeleteSalesReps(first.id)
+
+        const second = await createRep("anna@example.com")
+        await expect(
+          service.updateSalesReps({ id: second.id, card_slug: "peter-nagy" })
+        ).resolves.toBeDefined()
+      })
+    })
+
+    describe("live cards", () => {
+      it("finds a card by its address, in any case, as exactly five fields", async () => {
+        await cardRep()
+
+        const card = await findLiveCard(service, "PIRMIN-TROGER")
+
+        expect(card).toEqual({
+          name: "Pirmin Troger",
+          email: "pirmin@example.com",
+          phone: "+3445089402",
+          region: "Sales Europe",
+          whatsapp: true,
+        })
+        expect(Object.keys(card!).sort()).toEqual([
+          "email",
+          "name",
+          "phone",
+          "region",
+          "whatsapp",
+        ])
+      })
+
+      it.each([
+        ["a card that is switched off", { card_enabled: false }],
+        ["a rep who is not active", { is_active: false }],
+      ])("does not find %s", async (_label, overrides) => {
+        await cardRep(overrides)
+
+        expect(await findLiveCard(service, "pirmin-troger")).toBeNull()
+      })
+
+      it("does not find the card of a deleted rep", async () => {
+        const rep = await cardRep()
+        await service.softDeleteSalesReps(rep.id)
+
+        expect(await findLiveCard(service, "pirmin-troger")).toBeNull()
+      })
+
+      it("does not find an address nobody has", async () => {
+        await cardRep()
+
+        expect(await findLiveCard(service, "martin-wolf")).toBeNull()
+      })
+
+      it.each<unknown>(["ab", "a.b", "pirmin/troger", "", null, 42])(
+        "does not find %j, which is not an address",
+        async (slug) => {
+          await cardRep()
+
+          expect(await findLiveCard(service, slug)).toBeNull()
+        }
+      )
+
+      it("lists only live cards, three fields each, by name whatever the case", async () => {
+        await cardRep({ name: "zoe", email: "zoe@example.com", card_slug: "zoe" })
+        await cardRep({ name: "Anna", email: "anna@example.com", card_slug: "anna-b", card_region: null })
+        await cardRep({ name: "Martin Wolf", email: "martin@example.com", card_slug: "martin-wolf" })
+        // None of these is live
+        await cardRep({ name: "Off", email: "off@example.com", card_slug: "off-card", card_enabled: false })
+        await cardRep({ name: "Away", email: "away@example.com", card_slug: "away-rep", is_active: false })
+        await cardRep({ name: "No address", email: "none@example.com", card_slug: null })
+        const gone = await cardRep({ name: "Gone", email: "gone@example.com", card_slug: "gone-rep" })
+        await service.softDeleteSalesReps(gone.id)
+
+        const cards = await listLiveCards(service)
+
+        expect(cards).toEqual([
+          { slug: "anna-b", name: "Anna", region: null },
+          { slug: "martin-wolf", name: "Martin Wolf", region: "Sales Europe" },
+          { slug: "zoe", name: "zoe", region: "Sales Europe" },
+        ])
+        expect(Object.keys(cards[0]).sort()).toEqual(["name", "region", "slug"])
+      })
+
+      it("lists nothing when no card is live", async () => {
+        await createRep("peter@example.com")
+        await cardRep({ card_enabled: false })
+
+        expect(await listLiveCards(service)).toEqual([])
+      })
+
+      it("lists every live card, not just a first page of them", async () => {
+        for (let i = 1; i <= 17; i++) {
+          const n = String(i).padStart(2, "0")
+          await cardRep({ name: `Rep ${n}`, email: `rep${n}@example.com`, card_slug: `rep-${n}` })
+        }
+
+        const cards = await listLiveCards(service)
+
+        expect(cards).toHaveLength(17)
+        expect(cards[0].slug).toBe("rep-01")
+        expect(cards[16].slug).toBe("rep-17")
+      })
+    })
+
+    describe("card updates", () => {
+      const storedCard = async (id: string) => {
+        const rep = await service.retrieveSalesRep(id)
+
+        return {
+          enabled: rep.card_enabled,
+          slug: rep.card_slug,
+          region: rep.card_region,
+          whatsapp: rep.card_whatsapp,
+        }
+      }
+
+      describe("switching a card on", () => {
+        it("needs an address", async () => {
+          const rep = await cardRep({ card_enabled: false, card_slug: null })
+
+          await expect(
+            applyCardUpdate(service, { id: rep.id, enabled: true })
+          ).rejects.toMatchObject({ code: "address_invalid" })
+          expect((await storedCard(rep.id)).enabled).toBe(false)
+        })
+
+        it("takes the address from the same save", async () => {
+          const rep = await cardRep({ card_enabled: false, card_slug: null })
+
+          await applyCardUpdate(service, {
+            id: rep.id,
+            enabled: true,
+            slug: "pirmin-troger",
+          })
+
+          expect(await storedCard(rep.id)).toMatchObject({
+            enabled: true,
+            slug: "pirmin-troger",
+          })
+        })
+
+        it("needs a phone with a country code, when the rep has a phone", async () => {
+          const rep = await cardRep({ card_enabled: false, phone: "0664 1234567" })
+
+          await expect(
+            applyCardUpdate(service, { id: rep.id, enabled: true })
+          ).rejects.toMatchObject({ code: "phone_not_international" })
+          expect((await storedCard(rep.id)).enabled).toBe(false)
+        })
+
+        it.each([
+          ["a phone with a country code", "+43 664 8241498"],
+          ["no phone", null],
+          ["a phone of only spaces", "   "],
+        ])("goes through with %s", async (_label, phone) => {
+          const rep = await cardRep({ card_enabled: false, phone })
+
+          await applyCardUpdate(service, { id: rep.id, enabled: true })
+
+          expect((await storedCard(rep.id)).enabled).toBe(true)
+        })
+
+        it("is the only moment the phone is checked: a card that is on takes other changes", async () => {
+          const rep = await cardRep({ card_enabled: true, phone: "0664 1234567" })
+
+          await applyCardUpdate(service, { id: rep.id, region: "Wien" })
+          await applyCardUpdate(service, { id: rep.id, enabled: true, whatsapp: false })
+
+          expect(await storedCard(rep.id)).toMatchObject({
+            enabled: true,
+            region: "Wien",
+            whatsapp: false,
+          })
+        })
+      })
+
+      it("never stops a card being switched off, whatever is wrong with it", async () => {
+        const rep = await cardRep({ card_enabled: true, card_slug: null, phone: "0664 1234567" })
+
+        await applyCardUpdate(service, { id: rep.id, enabled: false })
+
+        expect((await storedCard(rep.id)).enabled).toBe(false)
+      })
+
+      describe("the address", () => {
+        it.each(["Pi.rmin", "pirmin troger", "pirmin--troger", "ab", "pirmin/troger"])(
+          "refuses %j, which is not an address",
+          async (slug) => {
+            const rep = await cardRep({ card_slug: null })
+
+            await expect(
+              applyCardUpdate(service, { id: rep.id, slug })
+            ).rejects.toMatchObject({ code: "address_invalid" })
+            expect((await storedCard(rep.id)).slug).toBeNull()
+          }
+        )
+
+        it("is saved in lowercase, and an empty one clears it", async () => {
+          const rep = await cardRep({ card_slug: null })
+
+          await applyCardUpdate(service, { id: rep.id, slug: " Pirmin-Troger " })
+          expect((await storedCard(rep.id)).slug).toBe("pirmin-troger")
+
+          await applyCardUpdate(service, { id: rep.id, slug: "" })
+          expect((await storedCard(rep.id)).slug).toBeNull()
+
+          await applyCardUpdate(service, { id: rep.id, slug: "pirmin-troger" })
+          await applyCardUpdate(service, { id: rep.id, slug: null })
+          expect((await storedCard(rep.id)).slug).toBeNull()
+        })
+
+        it("belongs to one rep: another rep's is refused, one's own saves again", async () => {
+          const first = await cardRep()
+          const second = await cardRep({ name: "Martin Wolf", email: "martin@example.com", card_slug: null })
+
+          await expect(
+            applyCardUpdate(service, { id: second.id, slug: "Pirmin-Troger" })
+          ).rejects.toMatchObject({ code: "address_taken" })
+          await expect(
+            applyCardUpdate(service, { id: first.id, slug: "pirmin-troger" })
+          ).resolves.toBeDefined()
+        })
+
+        it("is still held by a rep whose card is off", async () => {
+          await cardRep({ card_enabled: false })
+          const other = await cardRep({ name: "Martin Wolf", email: "martin@example.com", card_slug: null })
+
+          await expect(
+            applyCardUpdate(service, { id: other.id, slug: "pirmin-troger" })
+          ).rejects.toMatchObject({ code: "address_taken" })
+        })
+
+        it("is free again once its rep is deleted", async () => {
+          const first = await cardRep()
+          await service.softDeleteSalesReps(first.id)
+          const other = await cardRep({ name: "Martin Wolf", email: "martin@example.com", card_slug: null })
+
+          await expect(
+            applyCardUpdate(service, { id: other.id, slug: "pirmin-troger" })
+          ).resolves.toBeDefined()
+        })
+      })
+
+      it("tidies the region, and an empty one is none", async () => {
+        const rep = await cardRep({ card_region: null })
+
+        await applyCardUpdate(service, { id: rep.id, region: "  Tirol,  Österreich " })
+        expect((await storedCard(rep.id)).region).toBe("Tirol, Österreich")
+
+        await applyCardUpdate(service, { id: rep.id, region: "" })
+        expect((await storedCard(rep.id)).region).toBeNull()
+      })
+
+      it("changes only what it is given", async () => {
+        const rep = await cardRep({ card_region: "Sales Europe", card_whatsapp: true })
+
+        await applyCardUpdate(service, { id: rep.id, whatsapp: false })
+
+        expect(await storedCard(rep.id)).toEqual({
+          enabled: true,
+          slug: "pirmin-troger",
+          region: "Sales Europe",
+          whatsapp: false,
+        })
+      })
+
+      it("says what was there before, so it can be put back", async () => {
+        const rep = await cardRep({ card_enabled: false, card_region: "Sales Europe" })
+
+        const before = await applyCardUpdate(service, {
+          id: rep.id,
+          enabled: true,
+          slug: "pirmin-t",
+          region: "Wien",
+          whatsapp: false,
+        })
+
+        expect(before).toEqual({
+          id: rep.id,
+          card_enabled: false,
+          card_slug: "pirmin-troger",
+          card_region: "Sales Europe",
+          card_whatsapp: true,
+        })
+        expect(await storedCard(rep.id)).toEqual({
+          enabled: true,
+          slug: "pirmin-t",
+          region: "Wien",
+          whatsapp: false,
+        })
+
+        await restoreCard(service, before)
+
+        expect(await storedCard(rep.id)).toEqual({
+          enabled: false,
+          slug: "pirmin-troger",
+          region: "Sales Europe",
+          whatsapp: true,
+        })
+      })
+
+      it("does not know a rep that isn't there", async () => {
+        await expect(
+          applyCardUpdate(service, { id: "srep_missing", whatsapp: false })
+        ).rejects.toThrow()
+      })
+
+      describe("as a workflow", () => {
+        const container = () => {
+          const scope = createMedusaContainer()
+          scope.register(SALES_COMMISSION_MODULE, asValue(service))
+
+          return scope as unknown as MedusaContainer
+        }
+
+        it("saves the card through the module", async () => {
+          const rep = await cardRep({ card_enabled: false, card_slug: null })
+
+          await updateSalesRepCardWorkflow(container()).run({
+            input: { id: rep.id, enabled: true, slug: "Pirmin-Troger", region: "Sales Europe" },
+          })
+
+          expect(await storedCard(rep.id)).toMatchObject({
+            enabled: true,
+            slug: "pirmin-troger",
+            region: "Sales Europe",
+          })
+        })
+
+        it("refuses with the reason, leaving the card as it was", async () => {
+          const rep = await cardRep({ card_enabled: false, card_slug: null })
+
+          await expect(
+            updateSalesRepCardWorkflow(container()).run({
+              input: { id: rep.id, enabled: true },
+            })
+          ).rejects.toMatchObject({ code: "address_invalid" })
+          expect((await storedCard(rep.id)).enabled).toBe(false)
+        })
+      })
+    })
+
+    describe("the card in the admin", () => {
+      /** The module as the plugin's options would set it up, with or without the shop's address */
+      const container = (storefront_url: string | undefined = "https://shop.example/") => {
+        const configured = Object.assign(Object.create(service), {
+          getOptions: () => ({ timezone: "Europe/Budapest", storefront_url }),
+        })
+
+        return { resolve: () => configured } as unknown as MedusaContainer
+      }
+
+      it("shows a live card with its address on the shop", async () => {
+        const rep = await cardRep({ card_whatsapp: false })
+
+        expect(await loadAdminCard(container(), rep.id)).toEqual({
+          enabled: true,
+          slug: "pirmin-troger",
+          region: "Sales Europe",
+          whatsapp: false,
+          url: "https://shop.example/team/pirmin-troger",
+          live: true,
+          reason: null,
+        })
+      })
+
+      it.each([
+        ["off", { card_enabled: false }, "https://shop.example/team/pirmin-troger"],
+        ["rep_inactive", { is_active: false }, "https://shop.example/team/pirmin-troger"],
+        ["no_address", { card_slug: null }, null],
+      ])("says why a card is not live: %s", async (reason, overrides, url) => {
+        const rep = await cardRep(overrides)
+
+        expect(await loadAdminCard(container(), rep.id)).toMatchObject({
+          live: false,
+          reason,
+          url,
+        })
+      })
+
+      it("has no address on the shop when none is set up", async () => {
+        const rep = await cardRep()
+
+        expect((await loadAdminCard(container(""), rep.id)).url).toBeNull()
+      })
+
+      it("does not know a rep that isn't there", async () => {
+        await expect(loadAdminCard(container(), "srep_missing")).rejects.toThrow()
       })
     })
 
