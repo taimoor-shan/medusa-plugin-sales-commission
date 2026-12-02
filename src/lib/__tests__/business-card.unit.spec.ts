@@ -3,6 +3,7 @@ import {
   CARD_SLUG_MIN,
   cardRegion,
   cardStatus,
+  cardTitle,
   cardUrl,
   listedCard,
   normalizeCardPhone,
@@ -109,6 +110,23 @@ describe("cardRegion", () => {
   )
 })
 
+describe("cardTitle", () => {
+  it("keeps the title as it is written", () => {
+    expect(cardTitle("Persönliche Beratung")).toBe("Persönliche Beratung")
+  })
+
+  it("collapses inner whitespace and trims", () => {
+    expect(cardTitle("  Sales   Director ")).toBe("Sales Director")
+  })
+
+  it.each<string | null | undefined>(["", "  ", null, undefined])(
+    "is empty for %j",
+    (value) => {
+      expect(cardTitle(value)).toBeNull()
+    }
+  )
+})
+
 describe("what leaves the backend", () => {
   const rep = {
     id: "srep_1",
@@ -122,15 +140,17 @@ describe("what leaves the backend", () => {
     is_active: true,
     card_enabled: true,
     card_slug: "pirmin-troger",
+    card_title: " Sales  Director ",
     card_region: "Sales  Europe",
     card_whatsapp: true,
   }
 
-  it("a public card is exactly five fields, whatever else the rep has", () => {
+  it("a public card is exactly six fields, whatever else the rep has", () => {
     expect(publicCard(rep)).toEqual({
       name: "Pirmin Troger",
       email: "pirmin@infinytree.com",
       phone: "+3445089402",
+      title: "Sales Director",
       region: "Sales Europe",
       whatsapp: true,
     })
@@ -139,20 +159,29 @@ describe("what leaves the backend", () => {
       "name",
       "phone",
       "region",
+      "title",
       "whatsapp",
     ])
   })
 
-  it("a rep without a phone or region has them as null, not missing", () => {
+  it("a rep without a phone, title or region has them as null, not missing", () => {
     expect(
-      publicCard({ ...rep, phone: null, card_region: undefined, card_whatsapp: false })
+      publicCard({
+        ...rep,
+        phone: null,
+        card_title: null,
+        card_region: undefined,
+        card_whatsapp: false,
+      })
     ).toEqual({
       name: "Pirmin Troger",
       email: "pirmin@infinytree.com",
       phone: null,
+      title: null,
       region: null,
       whatsapp: false,
     })
+    expect(publicCard({ ...rep, card_title: "   " }).title).toBeNull()
     expect(publicCard({ ...rep, phone: "   " }).phone).toBeNull()
   })
 

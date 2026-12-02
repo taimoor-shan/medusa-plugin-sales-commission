@@ -7,7 +7,7 @@ import { updateSalesRepCardWorkflow } from "../../../../../workflows/update-sale
 import { AdminUpdateSalesRepCardType } from "../../validators"
 
 /**
- * The rep's business card: whether it is on, its address and region, the
+ * The rep's business card: whether it is on, its address, title and region, the
  * WhatsApp switch, the address on the shop, and whether anyone can open it
  * (`live`, and `reason` when not: `off`, `rep_inactive` or `no_address`).
  * The name, email and phone on the card are the rep's own details.

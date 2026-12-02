@@ -43,6 +43,11 @@ const SalesRep = model
      * card; a deleted rep gives it up.
      */
     card_slug: model.text().nullable(),
+    /**
+     * The line above the name on the card, the rep's title (`Sales Director`).
+     * None shows the shop's own line, `Persönliche Beratung`.
+     */
+    card_title: model.text().nullable(),
     /** The line under the name on the card (`Sales Europe`, `Tirol, Österreich`) */
     card_region: model.text().nullable(),
     /** Whether the card offers WhatsApp next to the call button */

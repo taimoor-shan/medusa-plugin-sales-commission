@@ -265,6 +265,8 @@ export type AdminCard = {
   enabled: boolean
   /** The card's address: the page is `<shop>/team/<slug>` */
   slug: string | null
+  /** The line above the name on the card, like `Sales Director`; null shows Persönliche Beratung */
+  title: string | null
   /** The line under the name on the card, like `Sales Europe` */
   region: string | null
   whatsapp: boolean

@@ -26,6 +26,9 @@ const REASONS: Record<CardReason, string> = {
   no_address: "No address set: choose one in Edit to publish the page.",
 }
 
+/** What the card shows above the name while no title is set: the shop's own line (the storefront's DEFAULT_CARD_TITLE, keep in step) */
+const DEFAULT_TITLE = "Persönliche Beratung"
+
 const copy = (text: string) =>
   navigator.clipboard
     .writeText(text)
@@ -57,9 +60,9 @@ const addressPrefix = (card: AdminCard) =>
  * The rep's digital business card: the page a printed QR code opens
  * (`<shop>/team/<address>`), with call, email, "save contact" and WhatsApp
  * buttons. It is built from the rep's own name, email and phone; here the
- * owner switches it on, chooses its address and the line under the name, and
- * decides whether it offers WhatsApp. It starts off, so nobody's details go
- * public before the owner says so.
+ * owner switches it on, chooses its address, the line above the name (the
+ * rep's title) and the line under it, and decides whether it offers WhatsApp.
+ * It starts off, so nobody's details go public before the owner says so.
  */
 export const CardSection = ({ rep }: { rep: SalesRep }) => {
   const queryClient = useQueryClient()
@@ -70,6 +73,7 @@ export const CardSection = ({ rep }: { rep: SalesRep }) => {
   const [form, setForm] = useState({
     enabled: false,
     slug: "",
+    title: "",
     region: "",
     whatsapp: true,
   })
@@ -89,6 +93,7 @@ export const CardSection = ({ rep }: { rep: SalesRep }) => {
         body: {
           enabled: form.enabled,
           slug: form.slug.trim() || null,
+          title: form.title.trim() || null,
           region: form.region.trim() || null,
           whatsapp: form.whatsapp,
         },
@@ -105,6 +110,7 @@ export const CardSection = ({ rep }: { rep: SalesRep }) => {
     setForm({
       enabled: current.enabled,
       slug: current.slug ?? "",
+      title: current.title ?? "",
       region: current.region ?? "",
       whatsapp: current.whatsapp,
     })
@@ -191,6 +197,9 @@ export const CardSection = ({ rep }: { rep: SalesRep }) => {
               <Value>-</Value>
             )}
           </div>
+          <Row label="Title">
+            <Value>{card.title || `${DEFAULT_TITLE} (default)`}</Value>
+          </Row>
           <Row label="Region">
             <Value>{card.region || "-"}</Value>
           </Row>
@@ -290,6 +299,21 @@ export const CardSection = ({ rep }: { rep: SalesRep }) => {
                 Lowercase letters, numbers and single hyphens, 3 to 60
                 characters. Each address belongs to one rep, even while their
                 card is off.
+              </Text>
+            </div>
+
+            <div className="flex flex-col gap-y-2">
+              <Label htmlFor="card-title">Title</Label>
+              <Input
+                id="card-title"
+                value={form.title}
+                maxLength={80}
+                placeholder={DEFAULT_TITLE}
+                onChange={(e) => setForm({ ...form, title: e.target.value })}
+              />
+              <Text size="small" className="text-ui-fg-subtle">
+                The line above the name on the card, e.g. Sales Director. Left
+                empty, the card shows {DEFAULT_TITLE}.
               </Text>
             </div>
 

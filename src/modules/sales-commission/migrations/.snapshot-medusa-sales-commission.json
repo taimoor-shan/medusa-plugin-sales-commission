@@ -1498,6 +1498,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "card_title": {
+          "name": "card_title",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "card_region": {
           "name": "card_region",
           "type": "text",
