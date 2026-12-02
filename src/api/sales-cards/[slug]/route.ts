@@ -6,7 +6,8 @@ import { findLiveCard } from "../../../utils/business-cards"
 /**
  * The business card behind `<shop>/team/<slug>`, for the storefront to draw
  * the page and the "save contact" file. Public, and answers only the card's
- * five fields: name, email, phone, region and whether to offer WhatsApp.
+ * six fields: name, email, phone, title (the line above the name, null when
+ * none is set), region and whether to offer WhatsApp.
  *
  * Never an error for a card that isn't there: a card that is off, a rep who
  * is inactive or deleted and an address nobody has all answer `{ card: null }`

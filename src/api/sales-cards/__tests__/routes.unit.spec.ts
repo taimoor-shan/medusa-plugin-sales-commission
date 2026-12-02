@@ -18,6 +18,7 @@ const repRow = (overrides: Row = {}): Row => ({
   is_active: true,
   card_enabled: true,
   card_slug: "pirmin-troger",
+  card_title: " Sales  Director ",
   card_region: "Sales  Europe",
   card_whatsapp: true,
   ...overrides,
@@ -49,7 +50,7 @@ const setup = (rows: Row[], params: Record<string, string> = {}) => {
 }
 
 describe("GET /sales-cards/:slug", () => {
-  it("answers the five public fields of the card and nothing else", async () => {
+  it("answers the six public fields of the card and nothing else", async () => {
     const { req, res, json } = setup([repRow()], { slug: "Pirmin-Troger" })
 
     await getCard(req, res)
@@ -60,6 +61,7 @@ describe("GET /sales-cards/:slug", () => {
         name: "Pirmin Troger",
         email: "pirmin@infinytree.com",
         phone: "+3445089402",
+        title: "Sales Director",
         region: "Sales Europe",
         whatsapp: true,
       },
@@ -69,6 +71,7 @@ describe("GET /sales-cards/:slug", () => {
       "name",
       "phone",
       "region",
+      "title",
       "whatsapp",
     ])
   })

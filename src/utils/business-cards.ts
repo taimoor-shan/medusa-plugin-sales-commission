@@ -4,6 +4,7 @@ import {
   CardReason,
   cardRegion,
   cardStatus,
+  cardTitle,
   cardUrl,
   ListedCard,
   listedCard,
@@ -79,6 +80,8 @@ export type CardUpdate = {
   enabled?: boolean
   /** Null or empty clears the address */
   slug?: string | null
+  /** Null or empty clears the title, and the shop shows its own line */
+  title?: string | null
   /** Null or empty clears the region */
   region?: string | null
   whatsapp?: boolean
@@ -89,6 +92,7 @@ export type CardSnapshot = {
   id: string
   card_enabled: boolean
   card_slug: string | null
+  card_title: string | null
   card_region: string | null
   card_whatsapp: boolean
 }
@@ -127,6 +131,7 @@ export const applyCardUpdate = async (
     id: rep.id,
     card_enabled: rep.card_enabled,
     card_slug: rep.card_slug,
+    card_title: rep.card_title,
     card_region: rep.card_region,
     card_whatsapp: rep.card_whatsapp,
   }
@@ -157,6 +162,9 @@ export const applyCardUpdate = async (
       }
       changes.card_slug = slug
     }
+  }
+  if (input.title !== undefined) {
+    changes.card_title = cardTitle(input.title)
   }
   if (input.region !== undefined) {
     changes.card_region = cardRegion(input.region)
@@ -198,6 +206,7 @@ export const restoreCard = async (
     id: previous.id,
     card_enabled: previous.card_enabled,
     card_slug: previous.card_slug,
+    card_title: previous.card_title,
     card_region: previous.card_region,
     card_whatsapp: previous.card_whatsapp,
   })
@@ -207,6 +216,8 @@ export const restoreCard = async (
 export type AdminCard = {
   enabled: boolean
   slug: string | null
+  /** The line above the name; null shows the shop's own line, Persönliche Beratung */
+  title: string | null
   region: string | null
   whatsapp: boolean
   /** The card's address on the shop; null without an address or a shop address in the plugin's options */
@@ -230,6 +241,7 @@ export const loadAdminCard = async (
   return {
     enabled: rep.card_enabled,
     slug: rep.card_slug,
+    title: rep.card_title,
     region: rep.card_region,
     whatsapp: rep.card_whatsapp,
     url: cardUrl(service.getOptions().storefront_url, rep.card_slug),

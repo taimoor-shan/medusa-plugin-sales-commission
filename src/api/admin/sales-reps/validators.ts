@@ -53,6 +53,7 @@ export type AdminUpdateSalesRepType = z.infer<typeof AdminUpdateSalesRep>
 export const AdminUpdateSalesRepCard = z.object({
   enabled: z.boolean().optional(),
   slug: z.string().trim().max(200).nullish(),
+  title: z.string().trim().max(80).nullish(),
   region: z.string().trim().max(120).nullish(),
   whatsapp: z.boolean().optional(),
 })

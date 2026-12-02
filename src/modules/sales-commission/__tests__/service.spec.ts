@@ -291,12 +291,13 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
     })
 
     describe("business card columns", () => {
-      it("starts off, with no address or region, and WhatsApp on", async () => {
+      it("starts off, with no address, title or region, and WhatsApp on", async () => {
         const rep = await createRep("peter@example.com")
         const stored = await service.retrieveSalesRep(rep.id)
 
         expect(stored.card_enabled).toBe(false)
         expect(stored.card_slug).toBeNull()
+        expect(stored.card_title).toBeNull()
         expect(stored.card_region).toBeNull()
         expect(stored.card_whatsapp).toBe(true)
       })
@@ -307,6 +308,7 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
           email: "pirmin@example.com",
           card_enabled: true,
           card_slug: "pirmin-troger",
+          card_title: "Sales Director",
           card_region: "Sales Europe",
           card_whatsapp: false,
         })
@@ -314,6 +316,7 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
 
         expect(stored.card_enabled).toBe(true)
         expect(stored.card_slug).toBe("pirmin-troger")
+        expect(stored.card_title).toBe("Sales Director")
         expect(stored.card_region).toBe("Sales Europe")
         expect(stored.card_whatsapp).toBe(false)
       })
@@ -359,8 +362,8 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
     })
 
     describe("live cards", () => {
-      it("finds a card by its address, in any case, as exactly five fields", async () => {
-        await cardRep()
+      it("finds a card by its address, in any case, as exactly six fields", async () => {
+        await cardRep({ card_title: "Sales Director" })
 
         const card = await findLiveCard(service, "PIRMIN-TROGER")
 
@@ -368,6 +371,7 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
           name: "Pirmin Troger",
           email: "pirmin@example.com",
           phone: "+3445089402",
+          title: "Sales Director",
           region: "Sales Europe",
           whatsapp: true,
         })
@@ -376,8 +380,15 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
           "name",
           "phone",
           "region",
+          "title",
           "whatsapp",
         ])
+      })
+
+      it("gives a card without a title as null, so the shop shows its own line", async () => {
+        await cardRep()
+
+        expect((await findLiveCard(service, "pirmin-troger"))?.title).toBeNull()
       })
 
       it.each([
@@ -460,6 +471,7 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
         return {
           enabled: rep.card_enabled,
           slug: rep.card_slug,
+          title: rep.card_title,
           region: rep.card_region,
           whatsapp: rep.card_whatsapp,
         }
@@ -602,26 +614,50 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
         expect((await storedCard(rep.id)).region).toBeNull()
       })
 
+      it("tidies the title, and an empty one is none", async () => {
+        const rep = await cardRep()
+
+        await applyCardUpdate(service, { id: rep.id, title: "  Sales   Director " })
+        expect((await storedCard(rep.id)).title).toBe("Sales Director")
+
+        await applyCardUpdate(service, { id: rep.id, title: "" })
+        expect((await storedCard(rep.id)).title).toBeNull()
+
+        await applyCardUpdate(service, { id: rep.id, title: "Sales Director" })
+        await applyCardUpdate(service, { id: rep.id, title: null })
+        expect((await storedCard(rep.id)).title).toBeNull()
+      })
+
       it("changes only what it is given", async () => {
-        const rep = await cardRep({ card_region: "Sales Europe", card_whatsapp: true })
+        const rep = await cardRep({
+          card_title: "Sales Director",
+          card_region: "Sales Europe",
+          card_whatsapp: true,
+        })
 
         await applyCardUpdate(service, { id: rep.id, whatsapp: false })
 
         expect(await storedCard(rep.id)).toEqual({
           enabled: true,
           slug: "pirmin-troger",
+          title: "Sales Director",
           region: "Sales Europe",
           whatsapp: false,
         })
       })
 
       it("says what was there before, so it can be put back", async () => {
-        const rep = await cardRep({ card_enabled: false, card_region: "Sales Europe" })
+        const rep = await cardRep({
+          card_enabled: false,
+          card_title: "Sales Director",
+          card_region: "Sales Europe",
+        })
 
         const before = await applyCardUpdate(service, {
           id: rep.id,
           enabled: true,
           slug: "pirmin-t",
+          title: "Head of Sales",
           region: "Wien",
           whatsapp: false,
         })
@@ -630,12 +666,14 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
           id: rep.id,
           card_enabled: false,
           card_slug: "pirmin-troger",
+          card_title: "Sales Director",
           card_region: "Sales Europe",
           card_whatsapp: true,
         })
         expect(await storedCard(rep.id)).toEqual({
           enabled: true,
           slug: "pirmin-t",
+          title: "Head of Sales",
           region: "Wien",
           whatsapp: false,
         })
@@ -645,6 +683,7 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
         expect(await storedCard(rep.id)).toEqual({
           enabled: false,
           slug: "pirmin-troger",
+          title: "Sales Director",
           region: "Sales Europe",
           whatsapp: true,
         })
@@ -668,12 +707,19 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
           const rep = await cardRep({ card_enabled: false, card_slug: null })
 
           await updateSalesRepCardWorkflow(container()).run({
-            input: { id: rep.id, enabled: true, slug: "Pirmin-Troger", region: "Sales Europe" },
+            input: {
+              id: rep.id,
+              enabled: true,
+              slug: "Pirmin-Troger",
+              title: "Sales Director",
+              region: "Sales Europe",
+            },
           })
 
           expect(await storedCard(rep.id)).toMatchObject({
             enabled: true,
             slug: "pirmin-troger",
+            title: "Sales Director",
             region: "Sales Europe",
           })
         })
@@ -702,11 +748,12 @@ moduleIntegrationTestRunner<SalesCommissionModuleService>({
       }
 
       it("shows a live card with its address on the shop", async () => {
-        const rep = await cardRep({ card_whatsapp: false })
+        const rep = await cardRep({ card_whatsapp: false, card_title: "Sales Director" })
 
         expect(await loadAdminCard(container(), rep.id)).toEqual({
           enabled: true,
           slug: "pirmin-troger",
+          title: "Sales Director",
           region: "Sales Europe",
           whatsapp: false,
           url: "https://shop.example/team/pirmin-troger",

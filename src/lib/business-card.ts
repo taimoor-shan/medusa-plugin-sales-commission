@@ -4,7 +4,7 @@
  * The owner switches a rep's card on in the admin and gives it an address. The
  * storefront then serves `<shop>/team/<address>` and a "save contact" file
  * from what the rep record holds: name, email and phone, plus the card's own
- * region and WhatsApp switch. The card is public, so everything that leaves
+ * title, region and WhatsApp switch. The card is public, so everything that leaves
  * the backend for it is built here from named fields, never copied whole from
  * the rep: a note or a payout currency added to the rep later cannot leak.
  */
@@ -83,25 +83,39 @@ export const cardStatus = (rep: {
   return { live: true, reason: null }
 }
 
+/** A line of the card as the admin typed it: whitespace tidied, nothing left means none */
+const cardLine = (value: string | null | undefined): string | null => {
+  if (typeof value !== "string") {
+    return null
+  }
+  const line = value.replace(/\s+/g, " ").trim()
+
+  return line || null
+}
+
 /**
  * The line under the name, as the admin typed it: places separated by commas
  * (`Tirol, Österreich`). Whitespace is tidied; nothing left means none.
  */
-export const cardRegion = (value: string | null | undefined): string | null => {
-  if (typeof value !== "string") {
-    return null
-  }
-  const region = value.replace(/\s+/g, " ").trim()
+export const cardRegion = (value: string | null | undefined): string | null =>
+  cardLine(value)
 
-  return region || null
-}
+/**
+ * The line above the name, the rep's title as the admin typed it (`Sales
+ * Director`). Whitespace is tidied; nothing left means none, and the shop then
+ * shows its own line, `Persönliche Beratung`.
+ */
+export const cardTitle = (value: string | null | undefined): string | null =>
+  cardLine(value)
 
-/** What anyone with the card's address may see: exactly these five fields. */
+/** What anyone with the card's address may see: exactly these six fields. */
 export type PublicCard = {
   name: string
   email: string
   /** As the owner typed it; the storefront cleans it for call links */
   phone: string | null
+  /** The line above the name; null when the owner set none */
+  title: string | null
   region: string | null
   whatsapp: boolean
 }
@@ -110,12 +124,14 @@ export const publicCard = (rep: {
   name: string
   email: string
   phone?: string | null
+  card_title?: string | null
   card_region?: string | null
   card_whatsapp: boolean
 }): PublicCard => ({
   name: rep.name,
   email: rep.email,
   phone: rep.phone?.trim() || null,
+  title: cardTitle(rep.card_title),
   region: cardRegion(rep.card_region),
   whatsapp: rep.card_whatsapp,
 })
